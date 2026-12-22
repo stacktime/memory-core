@@ -27,6 +27,16 @@ npm run build:desktop:all             # linux-x64 + windows-x64 + macos-arm64
 
 Windows/macOS 的 Node 运行时会从 nodejs.org 下载；Linux x64 直接复用当前 Node。
 
+## GitHub Actions
+
+仓库自带 `.github/workflows/build.yml`：
+
+- `workflow_dispatch`：构建插件 tgz + Linux/Windows/macOS 三个桌面包，上传为 artifacts；
+- 推 `v*` tag：构建完成后自动创建 GitHub Release 并挂上全部资产；
+- 模型从 hf-mirror 下载并用 Actions cache 缓存（key `qwen3-embedding-0.6b-q8-v1`）。
+
+插件离线包是 `adapters/dsh/plugin/dsh-memory-core-<version>.tgz`；桌面包和 `SHA256SUMS` 在 `dist/desktop/`。
+
 ## 平台服务
 
 - Linux：systemd user（无 systemd 时 supervisor）

@@ -197,6 +197,8 @@ npm run build:desktop:all
 
 产物在 `dist/desktop/`：Linux `.tar.gz`、Windows `.zip`、macOS `.tar.gz`，内置 Node、依赖、模型和插件 tgz。解压到固定目录后运行对应安装脚本即可；详见 [packaging/desktop/README.md](packaging/desktop/README.md)。
 
+推 `v*` tag 时，[.github/workflows/build.yml](.github/workflows/build.yml) 会自动构建插件 tgz 和三个桌面包，并创建 GitHub Release；手动 `workflow_dispatch` 则只上传 artifacts。
+
 ## 导入导出
 
 导入默认只做 dry-run，先校验 manifest + JSONL SHA-256；`--apply` 只写**新库**，不会覆盖正在使用的库：

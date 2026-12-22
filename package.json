@@ -15,6 +15,7 @@
     "service": "node bin/supervise.mjs",
     "build:desktop": "node packaging/desktop/build.mjs",
     "build:desktop:all": "node packaging/desktop/build.mjs --platform all",
+    "fetch:model": "node packaging/fetch-model.mjs",
     "export": "node bin/export-db.mjs",
     "import": "node bin/import-export.mjs",
     "rebuild:embeddings": "node bin/rebuild-embeddings.mjs",
