@@ -33,6 +33,7 @@ Windows/macOS 的 Node 运行时会从 nodejs.org 下载；Linux x64 直接复�
 
 - `workflow_dispatch`：构建插件 tgz + Linux/Windows/macOS 三个桌面包，上传为 artifacts；
 - 推 `v*` tag：构建完成后自动创建 GitHub Release 并挂上全部资产；
+- macOS arm64 在 ubuntu runner 上交叉构建（下载 darwin Node + onnx 平台库），避免 `macos-14` 退役和 macOS runner 排队；
 - 模型从 hf-mirror 下载并用 Actions cache 缓存（key `qwen3-embedding-0.6b-q8-v1`）。
 
 插件离线包是 `adapters/dsh/plugin/dsh-memory-core-<version>.tgz`；桌面包和 `SHA256SUMS` 在 `dist/desktop/`。

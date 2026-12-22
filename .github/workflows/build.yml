@@ -45,7 +45,7 @@ jobs:
             platform: windows
             arch: x64
             ext: zip
-          - os: macos-15
+          - os: ubuntu-latest
             platform: macos
             arch: arm64
             ext: tar.gz
