@@ -14,8 +14,8 @@ jobs:
     name: Plugin offline package
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
           cache: npm
@@ -24,7 +24,7 @@ jobs:
         working-directory: adapters/dsh/plugin
         run: npm pack
       - name: Upload plugin package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: dsh-memory-core-plugin
           path: adapters/dsh/plugin/dsh-memory-core-*.tgz
@@ -50,8 +50,8 @@ jobs:
             arch: arm64
             ext: tar.gz
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
           cache: npm
@@ -59,7 +59,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Cache embedding model
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: data/models/qwen3-embedding-0.6b
           key: qwen3-embedding-0.6b-q8-v1
@@ -71,7 +71,7 @@ jobs:
         shell: bash
         run: cp dist/desktop/SHA256SUMS dist/desktop/SHA256SUMS-${{ matrix.platform }}-${{ matrix.arch }}
       - name: Upload desktop package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: desktop-${{ matrix.platform }}-${{ matrix.arch }}
           path: |
@@ -87,10 +87,10 @@ jobs:
       - desktop
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: release-assets
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           files: release-assets/**/*
           fail_on_unmatched_files: true
