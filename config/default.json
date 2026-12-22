@@ -1,0 +1,59 @@
+{
+  "server": {
+    "host": "127.0.0.1",
+    "port": 7801,
+    "token": "change-me"
+  },
+  "db": {
+    "path": "data/memory.db"
+  },
+  "runtime": {
+    "path": "data/runtime.json"
+  },
+  "embedding": {
+    "enabled": true,
+    "model": "qwen3-embedding-0.6b",
+    "localModelPath": "data/models/qwen3-embedding-0.6b",
+    "dtype": "q8",
+    "dim": 1024,
+    "maxLength": 512,
+    "queryInstruction": ""
+  },
+  "llm": {
+    "enabled": false,
+    "baseUrl": "",
+    "model": "",
+    "apiKey": "",
+    "apiKeyEnv": "CODEAGENT_API_KEY",
+    "apiKeyFile": "",
+    "apiKeyName": "CODEAGENT_API_KEY",
+    "timeoutMs": 60000,
+    "maxTokens": 2000,
+    "temperature": 0,
+    "retry": 2,
+    "retryDelayMs": 800,
+    "minConfidence": 0.4,
+    "minImportance": 0.2
+  },
+  "retention": {
+    "hotDays": 90,
+    "archiveAfterDays": 365
+  },
+  "context": {
+    "budgetTokens": 2500,
+    "maxEpisodes": 3,
+    "charsPerToken": 1.5
+  },
+  "batch": {
+    "gapMinutes": 30,
+    "maxMessagesPerEpisode": 12,
+    "schedule": {
+      "enabled": true,
+      "at": "03:00",
+      "catchUp": true
+    }
+  },
+  "timezoneOffsetMinutes": 480,
+  "knownPersons": ["小王", "小李", "小张"],
+  "knownPlaces": ["电影院", "公司", "家", "咖啡馆"]
+}

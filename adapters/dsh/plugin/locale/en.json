@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Memory Core bridge",
+    "description": "Captures DSH turns into a local memory-core service, exposes memory search tools, and injects cited memories on the first step of a session. A settings page edits the service URL, credential reference, capture/injection switches, and timeout without storing the token. Requires memory-core running at the configured base URL; when it is offline, the plugin stays loaded and its tools report the failure.",
+    "detail": "docs/DETAIL.md"
+  }
+}

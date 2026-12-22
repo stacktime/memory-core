@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Memory Core 记忆桥",
+    "description": "把 DSH 回合写入本地 memory-core，提供记忆检索工具，并在会话首步注入带出处的记忆。设置页可改服务地址、凭据引用名、采集/注入开关与超时，令牌不进配置。需要 memory-core 在配置的地址运行；服务离线时插件仍加载，工具会返回失败原因。",
+    "detail": "docs/DETAIL.zh.md"
+  }
+}

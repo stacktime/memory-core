@@ -1,0 +1,32 @@
+{
+  "name": "memory-core",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Local-first personal memory service: episodes, FTS5, citations, proposals.",
+  "engines": {
+    "node": ">=22.5"
+  },
+  "scripts": {
+    "start": "node bin/server.mjs",
+    "batch": "node bin/run-batch.mjs",
+    "seed": "node adapters/fake/seed.mjs",
+    "setup": "node bin/install.mjs",
+    "service": "node bin/supervise.mjs",
+    "build:desktop": "node packaging/desktop/build.mjs",
+    "build:desktop:all": "node packaging/desktop/build.mjs --platform all",
+    "export": "node bin/export-db.mjs",
+    "import": "node bin/import-export.mjs",
+    "rebuild:embeddings": "node bin/rebuild-embeddings.mjs",
+    "smoke:llm": "node bin/smoke-llm.mjs",
+    "smoke:embed": "node bin/smoke-embed.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "^4.3.2"
+  },
+  "devDependencies": {
+    "adm-zip": "^0.6.1",
+    "archiver": "^8.0.0"
+  }
+}
