@@ -67,13 +67,16 @@ jobs:
         run: node packaging/fetch-model.mjs
       - name: Build desktop bundle
         run: node packaging/desktop/build.mjs --platform ${{ matrix.platform }} --arch ${{ matrix.arch }}
+      - name: Rename checksums
+        shell: bash
+        run: cp dist/desktop/SHA256SUMS dist/desktop/SHA256SUMS-${{ matrix.platform }}-${{ matrix.arch }}
       - name: Upload desktop package
         uses: actions/upload-artifact@v4
         with:
           name: desktop-${{ matrix.platform }}-${{ matrix.arch }}
           path: |
             dist/desktop/memory-core-*-${{ matrix.platform }}-${{ matrix.arch }}.${{ matrix.ext }}
-            dist/desktop/SHA256SUMS
+            dist/desktop/SHA256SUMS-${{ matrix.platform }}-${{ matrix.arch }}
           if-no-files-found: error
 
   release:
