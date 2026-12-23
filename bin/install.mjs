@@ -327,9 +327,11 @@ async function installService() {
 }
 
 async function main() {
-  const [nodeMajor, nodeMinor] = process.versions.node.split('.').map(Number)
-  if (nodeMajor < 22 || (nodeMajor === 22 && nodeMinor < 5)) {
-    throw new Error('Node.js >= 22.5 is required')
+  const [nodeMajor, nodeMinor, nodePatch] = process.versions.node.split('.').map(Number)
+  const supported = (nodeMajor === 24 && (nodeMinor > 22 || (nodeMinor === 22 && nodePatch >= 3)))
+    || (nodeMajor === 26 && (nodeMinor > 13 || (nodeMinor === 13 && nodePatch >= 1)))
+  if (!supported) {
+    throw new Error('Node.js 24.22.3+ or 26.13.1+ is required')
   }
   const dshRoot = findDshRoot()
   if (args.plugin && !dshRoot) throw new Error('dsh is not installed or not on PATH')

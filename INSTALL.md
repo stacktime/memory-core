@@ -4,7 +4,7 @@
 
 ## 一键安装
 
-先准备 Node.js >= 22.5 和可用的 `dsh` 命令，然后在项目目录运行：
+先准备 Node.js **24.22.3+ 或 26.13.1+**（与 DSH 0.3.0-rc.1 对齐）和可用的 `dsh` 命令，然后在项目目录运行：
 
 ```sh
 ./install.sh
@@ -78,7 +78,7 @@ curl -s http://127.0.0.1:7801/v1/health
 
 | 现象 | 处理 |
 |---|---|
-| `Node.js >= 22.5 is required` | 升级 Node |
+| `Node.js 24.22.3+ or 26.13.1+ is required` | 升级 Node 到 24 LTS 或 26 LTS |
 | `dsh is not installed` | 先安装/配置 DSH，或加 `--no-plugin`（仍需 DSH_HOME 写凭据） |
 | 模型下载中断 | 重新运行脚本，curl 会断点续传 |
 | 设置页红色/401 | 确认 DSH 凭据与 `config/local.json` 的 token 一致；必要时 `--rotate-token` 后重启服务 |

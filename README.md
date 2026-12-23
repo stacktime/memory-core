@@ -12,7 +12,7 @@ DSH 插件已打包并实测安装，当前版本 **0.3.9**。令牌使用命名
 
 ## 快速开始
 
-要求 Node >= 22.5（`node:sqlite`）。先安装依赖（`@huggingface/transformers`），并准备本地 Qwen3 模型（见“向量检索”）。
+要求 Node **24.22.3+（24 LTS 线）或 26.13.1+（26 LTS 线）**，与 DSH 0.3.0-rc.1 对齐；当前使用 24.24.0。先安装依赖（`@huggingface/transformers`），并准备本地 Qwen3 模型（见“向量检索”）。
 
 新用户推荐直接跑安装脚本：
 

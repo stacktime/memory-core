@@ -12,7 +12,7 @@ Installation, persistent service, and desktop packages: [INSTALL.md](INSTALL.md)
 
 ## Quick start
 
-Requires Node >= 22.5 (`node:sqlite`). Install dependencies (`@huggingface/transformers`) and prepare the local Qwen3 model (see “Vector retrieval”).
+Requires Node **24.22.3+ (24 LTS line) or 26.13.1+ (26 LTS line)**, aligned with DSH 0.3.0-rc.1; the current build uses 24.24.0. Install dependencies (`@huggingface/transformers`) and prepare the local Qwen3 model (see “Vector retrieval”).
 
 For a new user, run the installer:
 
