@@ -87,11 +87,14 @@ jobs:
       - desktop
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v7
+      - name: Build release notes
+        run: node packaging/release-notes.mjs
       - uses: actions/download-artifact@v8
         with:
           path: release-assets
       - uses: softprops/action-gh-release@v3
         with:
+          body_path: release-notes.md
           files: release-assets/**/*
           fail_on_unmatched_files: true
-          generate_release_notes: true

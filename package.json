@@ -16,6 +16,7 @@
     "build:desktop": "node packaging/desktop/build.mjs",
     "build:desktop:all": "node packaging/desktop/build.mjs --platform all",
     "fetch:model": "node packaging/fetch-model.mjs",
+    "release:notes": "node packaging/release-notes.mjs",
     "export": "node bin/export-db.mjs",
     "import": "node bin/import-export.mjs",
     "rebuild:embeddings": "node bin/rebuild-embeddings.mjs",
