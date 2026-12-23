@@ -6,7 +6,7 @@
 
 当前是 **P1**：核心服务无框架依赖，Node 原生 `node:http` + `node:sqlite`；向量用 `@huggingface/transformers` + 本地 ONNX（无外部 API）；LLM 抽取 + 质量门 + 结构化反思 + 按可见性隔离的摘要；没有 LLM 时自动退回规则抽取。
 
-DSH 插件已打包并实测安装，当前版本 **0.3.10**。令牌使用命名引用 `MEMORY_CORE_TOKEN`，不写进配置；插件带设置页、状态面板、定时、保留策略、备份/导入与向量重建。
+DSH 插件已打包并实测安装，当前版本 **0.3.11**。令牌使用命名引用 `MEMORY_CORE_TOKEN`，不写进配置；插件带设置页、状态面板、定时、保留策略、备份/导入与向量重建。
 
 安装、常驻服务与桌面包说明见 [INSTALL.md](INSTALL.md) 与 [packaging/desktop/README.md](packaging/desktop/README.md)。
 
@@ -100,7 +100,7 @@ npm run smoke:llm
 ## 核心设计
 
 1. **episode 是唯一事实源。** 向量、图、摘要都是派生索引，可丢可重建。
-2. **能回读的引用，不能回读的复制。** DSH 只存 `session + message id`；微信/QQ 这类平台历史不可回查，适配器可另存原文副本（后续加 `raw_store`）。
+2. **能回读的引用，不能回读的复制。** DSH 只存 `session + message id`；外部 IM 平台历史不可回查，适配器可另存原文副本（后续加 `raw_store`）。
 3. **可见性先于检索。** `private` / `group:<id>` / `public` 在 SQL 里硬过滤；群聊与公开发言永远拿不到私密记忆。
 4. **中文 FTS 用 bigram。** FTS5 `unicode61` 对中文不分词，所以入库时把标题/摘要/地点/人物展开成二字组合；查询同样展开，用 OR 匹配。
 5. **精确条件先走 SQL。** 时间、人物、地点是硬条件；只有事件/项目类查询才走向量/全文。
@@ -241,12 +241,12 @@ needsRebuild: 0
 
 ## DSH 插件（已实测安装）
 
-可安装的 Host bundle 在 [adapters/dsh/plugin](adapters/dsh/plugin)，当前版本 **0.3.10**：
+可安装的 Host bundle 在 [adapters/dsh/plugin](adapters/dsh/plugin)，当前版本 **0.3.11**：
 
 ```sh
 cd adapters/dsh/plugin
 npm pack
-dsh plugin --profile web add ./dsh-memory-core-0.3.10.tgz
+dsh plugin --profile web add ./dsh-memory-core-0.3.11.tgz
 ```
 
 也可以走 **Plugins → Add plugin** 选目录。安装后：
@@ -279,7 +279,7 @@ dsh plugin --profile web remove dsh-memory-core
 
 ## 外部适配器
 
-本仓库不包含任何 IM / 内容平台适配器。未来的 QQ、企业微信、B 站入口应当作为**独立包/独立进程**，通过 `POST /v1/ingest` 与 `POST /v1/context` 接入；记忆插件不感知渠道，也不携带平台凭据。渠道自己的验签、限流、回复与审核留在各自仓库。
+本仓库只包含 memory-core 与 DSH 桥接，不包含 IM / 内容平台适配器。记忆插件不感知渠道，也不携带平台凭据；其他入口不在当前实现范围内。
 
 ## 当前限制
 

@@ -1,6 +1,6 @@
 # DSH 适配器（骨架，P1）
 
-可安装的 Host bundle 在 [`plugin/`](plugin)：`npm pack` 后用 `dsh plugin --profile web add ./dsh-memory-core-0.3.10.tgz` 安装。本文件说明实时钩子的映射；`plugin/index.js` 是实际实现。
+可安装的 Host bundle 在 [`plugin/`](plugin)：`npm pack` 后用 `dsh plugin --profile web add ./dsh-memory-core-0.3.11.tgz` 安装。本文件说明实时钩子的映射；`plugin/index.js` 是实际实现。
 
 ## 先导入历史
 

@@ -6,7 +6,7 @@ A local-first personal memory service. One episode is the single source of truth
 
 Current stage is **P1**: no framework dependencies, Node's native `node:http` + `node:sqlite`; vectors use `@huggingface/transformers` with local ONNX (no external API); LLM extraction with a quality gate, structured reflections, and visibility-scoped digests; rule-based extraction when no LLM is configured.
 
-The DSH plugin is packaged and install-tested; current version **0.3.10**. The token uses the named reference `MEMORY_CORE_TOKEN` and never enters configuration; the plugin ships a settings page with a status panel, schedule, retention, backup/import, and vector rebuild.
+The DSH plugin is packaged and install-tested; current version **0.3.11**. The token uses the named reference `MEMORY_CORE_TOKEN` and never enters configuration; the plugin ships a settings page with a status panel, schedule, retention, backup/import, and vector rebuild.
 
 Installation, persistent service, and desktop packages: [INSTALL.md](INSTALL.md) and [packaging/desktop/README.md](packaging/desktop/README.md).
 
@@ -100,7 +100,7 @@ All write endpoints require `Authorization: Bearer <token>`.
 ## Core design
 
 1. **The episode is the single source of truth.** Vectors, graphs, and digests are derived indexes that can be dropped and rebuilt.
-2. **Reference what can be re-read; copy what cannot.** DSH stores only `session + message id`; WeChat/QQ history is not re-readable, so adapters may keep raw copies (a `raw_store` comes later).
+2. **Reference what can be re-read; copy what cannot.** DSH stores only `session + message id`; external IM history is not re-readable, so adapters may keep raw copies (a `raw_store` comes later).
 3. **Visibility precedes retrieval.** `private` / `group:<id>` / `public` are hard SQL filters; group chats and public replies can never receive private memories.
 4. **Chinese FTS uses bigrams.** FTS5 `unicode61` does not segment Chinese, so titles, summaries, places, and persons are expanded into character bigrams at write time; queries expand the same way and match with OR.
 5. **Exact conditions go to SQL first.** Time, person, and place are hard conditions; only event/project queries use vectors or full text.
@@ -239,12 +239,12 @@ Person hard filters no longer depend only on the `knownPersons` seed list: `cont
 
 ## DSH plugin (install-tested)
 
-The installable Host bundle lives in [adapters/dsh/plugin](adapters/dsh/plugin), current version **0.3.10**:
+The installable Host bundle lives in [adapters/dsh/plugin](adapters/dsh/plugin), current version **0.3.11**:
 
 ```sh
 cd adapters/dsh/plugin
 npm pack
-dsh plugin --profile web add ./dsh-memory-core-0.3.10.tgz
+dsh plugin --profile web add ./dsh-memory-core-0.3.11.tgz
 ```
 
 You can also use **Plugins → Add plugin** with the package directory. After installation:
@@ -277,7 +277,7 @@ dsh plugin --profile web remove dsh-memory-core
 
 ## External adapters
 
-This repository ships no IM or content-platform adapter. Future QQ, WeCom, or Bilibili entry points belong in **separate packages/processes** and connect through `POST /v1/ingest` and `POST /v1/context`. The memory plugin knows nothing about channels and carries no platform credentials; signature checks, rate limits, replies, and moderation live in their own repositories.
+This repository contains only memory-core and the DSH bridge; it ships no IM or content-platform adapter. The memory plugin knows nothing about channels and carries no platform credentials; other entry points are outside the current scope.
 
 ## Current limitations
 

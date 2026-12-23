@@ -1,4 +1,4 @@
-// 20 条固定事件：覆盖 DSH 私聊、QQ 群、QQ 私聊，以及四类回忆线索。
+// 20 条固定事件：覆盖 DSH 私聊、群聊，以及四类回忆线索。
 const OFFSET = 480
 
 function localAt(now, daysAgo, hour, minute = 0) {
