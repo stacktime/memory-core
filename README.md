@@ -6,7 +6,7 @@
 
 当前是 **P1**：核心服务无框架依赖，Node 原生 `node:http` + `node:sqlite`；向量用 `@huggingface/transformers` + 本地 ONNX（无外部 API）；LLM 抽取 + 质量门 + 结构化反思 + 按可见性隔离的摘要；没有 LLM 时自动退回规则抽取。
 
-DSH 插件已打包并实测安装，当前版本 **0.3.9**。令牌使用命名引用 `MEMORY_CORE_TOKEN`，不写进配置；插件带设置页、状态面板、定时、保留策略与向量索引计数。
+DSH 插件已打包并实测安装，当前版本 **0.3.10**。令牌使用命名引用 `MEMORY_CORE_TOKEN`，不写进配置；插件带设置页、状态面板、定时、保留策略、备份/导入与向量重建。
 
 安装、常驻服务与桌面包说明见 [INSTALL.md](INSTALL.md) 与 [packaging/desktop/README.md](packaging/desktop/README.md)。
 
@@ -241,12 +241,12 @@ needsRebuild: 0
 
 ## DSH 插件（已实测安装）
 
-可安装的 Host bundle 在 [adapters/dsh/plugin](adapters/dsh/plugin)，当前版本 **0.3.9**：
+可安装的 Host bundle 在 [adapters/dsh/plugin](adapters/dsh/plugin)，当前版本 **0.3.10**：
 
 ```sh
 cd adapters/dsh/plugin
 npm pack
-dsh plugin --profile web add ./dsh-memory-core-0.3.9.tgz
+dsh plugin --profile web add ./dsh-memory-core-0.3.10.tgz
 ```
 
 也可以走 **Plugins → Add plugin** 选目录。安装后：
