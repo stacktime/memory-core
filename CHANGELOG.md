@@ -1,52 +1,52 @@
-# Changelog
+# 更新日志
 
-All notable changes to Memory Core are recorded here. The release workflow reads the section whose version matches the pushed `v*` tag and uses it as the GitHub Release body.
+这里记录 Memory Core 的重要变更。Release workflow 会按推送的 `v*` tag 找到对应版本段落，并把中文正文写到 GitHub Release。
 
-## [Unreleased]
+## [未发布]
 
-### Added
+### 新增
 
-- Nothing yet.
+- 暂无。
 
 ## [0.3.11] - 2026-12-23
 
-### Added
+### 新增
 
-- Dynamic person cues: queries now load canonical names and aliases from the current workspace/visibility, so people stored outside `knownPersons` still trigger precise person filtering.
-- Retention tiers: `active → cold → archived`, with cold details stored separately and deep queries including old memories; `archiveAfterDays=0` means unlimited.
-- Settings page maintenance: backup list, export, import into a new DB, one-click switch/restart, and manual vector rebuild.
-- Desktop packaging: self-contained Linux/Windows/macOS bundles and a GitHub Actions matrix.
+- 动态人物线索：查询时从当前工作区和可见性读取 canonical 与别名，名单外但已入库的人也能触发精确人物过滤。
+- 保留策略：`active → cold → archived` 分层，冷层正文单独保存，深度查询仍能读到旧记忆；归档天数填 0 表示无上限。
+- 设置页维护：备份列表、导出、导入新库、一键换库重启、手动向量重建。
+- 桌面打包：自包含 Linux/Windows/macOS 包，以及 GitHub Actions 构建矩阵。
 
-### Changed
+### 变更
 
-- Plugin detail description now covers capture, injection, tools, settings cards, data boundaries, offline behavior, and limitations.
-- Removed references to unimplemented platform entry points.
-- Node requirement aligned with DSH 0.3.0-rc.1: `^24.22.3 || ^26.13.1`; the current build uses Node 24.24.0.
-- GitHub Actions upgraded to Node 24 runtimes: checkout v7, setup-node v7, cache v6, upload-artifact v7, download-artifact v8, action-gh-release v3.
+- 插件详情描述补全了采集、注入、工具、设置卡片、数据边界、离线行为和限制。
+- 移除所有未实现平台入口的措辞，避免让人误解。
+- Node 最低要求与 DSH 0.3.0-rc.1 对齐：`^24.22.3 || ^26.13.1`；当前构建使用 Node 24.24.0。
+- GitHub Actions 升级到 Node 24 运行时：checkout v7、setup-node v7、cache v6、upload-artifact v7、download-artifact v8、action-gh-release v3。
 
-### Fixed
+### 修复
 
-- Three desktop artifacts no longer upload duplicate `SHA256SUMS` asset names to a release.
-- macOS packaging is cross-built on Ubuntu because the `macos-14` runner was retired.
+- 三个桌面产物不再向 Release 上传同名的 `SHA256SUMS` 资产。
+- `macos-14` runner 退役后，macOS 改为在 Ubuntu 上交叉构建。
 
 ## [0.3.10] - 2026-12-23
 
-### Changed
+### 变更
 
-- Expanded the plugin detail description into a complete feature, usage, and boundary guide.
-- Added localized Chinese/English detail descriptions while keeping the single-image detail document required by DSH.
+- 插件详情描述扩写为完整的功能、使用和边界说明。
+- 增加中英文详情描述，同时按 DSH 规范保留单图详情文档。
 
 ## [0.3.9] - 2026-12-22
 
-### Added
+### 新增
 
-- First public release: local memory service with SQLite/FTS5, Qwen3 ONNX vectors, hybrid FTS + vector retrieval, citations, and workspace/visibility isolation.
-- DSH bridge with turn capture, first-step memory injection, `memory_search`/`memory_health`, settings page, status panel, schedule controls, and retention controls.
-- Full export/backup, JSONL import, safe DB switch, retention tiers, and vector rebuild tooling.
-- Linux, Windows, and macOS self-contained desktop packages.
-- GitHub Actions build workflow with manual artifacts and tag-driven releases.
+- 首个公开版本：本地记忆服务，包含 SQLite/FTS5、Qwen3 ONNX 向量、FTS + 向量混合检索、引用和工作区/可见性隔离。
+- DSH 桥接：回合采集、首步记忆注入、`memory_search` / `memory_health`、设置页、状态面板、定时和保留策略。
+- 完整导出/备份、JSONL 导入、安全换库、保留分层和向量重建工具。
+- Linux、Windows、macOS 自包含桌面包。
+- GitHub Actions 构建工作流：手动产物与 tag 自动发布。
 
-[Unreleased]: https://github.com/stacktime/memory-core/compare/v0.3.11...HEAD
+[未发布]: https://github.com/stacktime/memory-core/compare/v0.3.11...HEAD
 [0.3.11]: https://github.com/stacktime/memory-core/compare/v0.3.9...v0.3.11
 [0.3.10]: https://github.com/stacktime/memory-core/compare/v0.3.9...v0.3.11
 [0.3.9]: https://github.com/stacktime/memory-core/releases/tag/v0.3.9
