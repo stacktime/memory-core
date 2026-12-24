@@ -195,7 +195,7 @@ The “Backup & maintenance” card can also export manually, show the five late
 npm run build:desktop:all
 ```
 
-Releases now ship an Electron setup wizard: Windows `.exe`, macOS `.dmg`, and Linux `.AppImage` under `dist/installer/`. Open it and click “Install”; the built-in Node, dependencies, model, and plugin are copied to the user directory and the service is registered. See [packaging/desktop/README.md](packaging/desktop/README.md).
+Releases now ship an Electron setup wizard: Windows `.exe`, macOS `.zip` (contains the `.app`), and Linux `.AppImage` under `dist/installer/`. Open it and click “Install”; the built-in Node, dependencies, model, and plugin are copied to the user directory and the service is registered. See [packaging/desktop/README.md](packaging/desktop/README.md).
 
 ## Import
 

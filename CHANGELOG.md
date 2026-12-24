@@ -12,7 +12,7 @@
 
 ### 新增
 
-- 桌面端改为 Electron 安装向导：可直接运行 Windows `.exe`、macOS `.dmg`、Linux `.AppImage` / `.deb`，在界面点击“安装并启动”即可。
+- 桌面端改为 Electron 安装向导：可直接运行 Windows `.exe`、macOS `.zip`（内含 `.app`）、Linux `.AppImage`，在界面点击“安装并启动”即可。
 - 安装器内部继续调用内置 Node 的 bundled installer，负责写入凭据、安装 DSH 插件、复制运行时和注册常驻服务，用户不再需要执行脚本。
 
 ### 变更

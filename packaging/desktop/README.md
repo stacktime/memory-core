@@ -5,7 +5,7 @@
 产物：
 
 - Windows：`memory-core-setup-<version>-windows-x64.exe`（NSIS，一键安装到当前用户）
-- macOS：`memory-core-setup-<version>-macos-arm64.dmg`
+- macOS：`memory-core-setup-<version>-macos-arm64.zip`（解压后得到 `Memory Core.app`）
 - Linux：`memory-core-setup-<version>-linux-x86_64.AppImage`
 
 双击安装器后，界面点击“安装并启动”即可。安装器会把内置的 Node、依赖、模型和插件复制到当前用户目录，然后调用 `app/bin/install.mjs --bundled` 完成 token、DSH 插件和常驻服务注册。DSH 仍需用户自备；安装器会检查 `dsh` 命令。
@@ -37,7 +37,7 @@ npx electron-builder --linux --x64 --publish never
 
 平台命令分别是 `--linux --x64`、`--win --x64`、`--mac --arm64`；产物在 `dist/installer/`。Linux 当前只发 AppImage；deb 需要额外的 fpm 下载，网络稳定后再补。
 
-CI 的 `.github/workflows/build.yml` 会按平台构建 `.exe/.dmg/.AppImage/.deb`，并生成 `SHA256SUMS-<platform>-<arch>`。macOS 使用 `macos-15` arm64 runner；Linux/Windows 分别用各自 runner。
+CI 的 `.github/workflows/build.yml` 会按平台构建 `.exe/.zip/.AppImage`，并生成 `SHA256SUMS-<platform>-<arch>`。macOS 在 Ubuntu 上交叉构建 arm64 `.app` 后 zip；原生 `.dmg` 需要 macOS 构建机和 hdiutil。
 
 ## 常驻服务
 
@@ -48,5 +48,6 @@ CI 的 `.github/workflows/build.yml` 会按平台构建 `.exe/.dmg/.AppImage/.de
 ## 边界
 
 - 当前安装器**未签名**；Windows SmartScreen 和 macOS Gatekeeper 可能提示，正式分发需要代码签名/公证。
+- macOS 当前是 `Memory Core.app` 的 zip，不是 `.dmg`；解压后双击 `.app` 即可。
 - macOS 先做 arm64；x64 的 onnxruntime 依赖未包含。
 - 安装器只支持图形桌面环境；服务器/无桌面环境仍可手动用 `install.sh` 或 `npm start`。

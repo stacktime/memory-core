@@ -7,8 +7,12 @@ const here = path.dirname(fileURLToPath(import.meta.url))
 const output = path.resolve(here, '..', '..', '..', 'dist', 'installer')
 const platform = process.argv[2] ?? 'linux'
 const arch = process.argv[3] ?? 'x64'
+const archPattern = arch === 'x64' ? /(x64|x86_64|amd64)/ : new RegExp(arch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
 const files = fs.readdirSync(output)
-  .filter((name) => name.startsWith('memory-core-setup-') && !name.endsWith('.blockmap'))
+  .filter((name) => name.startsWith('memory-core-setup-')
+    && name.includes(`-${platform}-`)
+    && archPattern.test(name)
+    && !name.endsWith('.blockmap'))
   .sort()
 const lines = []
 for (const name of files) {

@@ -195,7 +195,7 @@ node bin/export-db.mjs --db /path/to/memory.db --out ./data/exports/manual
 npm run build:desktop:all
 ```
 
-发布物改为 Electron 安装向导，产物在 `dist/installer/`：Windows `.exe`、macOS `.dmg`、Linux `.AppImage`。打开后点“安装并启动”，内置 Node/依赖/模型/插件会自动落到用户目录并注册服务；详见 [packaging/desktop/README.md](packaging/desktop/README.md)。
+发布物改为 Electron 安装向导，产物在 `dist/installer/`：Windows `.exe`、macOS `.zip`（内含 `.app`）、Linux `.AppImage`。打开后点“安装并启动”，内置 Node/依赖/模型/插件会自动落到用户目录并注册服务；详见 [packaging/desktop/README.md](packaging/desktop/README.md)。
 
 推 `v*` tag 时，[.github/workflows/build.yml](.github/workflows/build.yml) 会自动构建插件 tgz 和三平台安装器，并创建 GitHub Release；手动 `workflow_dispatch` 则只上传 artifacts。
 

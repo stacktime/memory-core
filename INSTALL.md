@@ -94,7 +94,7 @@ curl -s http://127.0.0.1:7801/v1/health
 桌面端现在是 Electron 安装向导，直接双击可执行安装器：
 
 - Windows：`memory-core-setup-<version>-windows-x64.exe`
-- macOS：`memory-core-setup-<version>-macos-arm64.dmg`
+- macOS：`memory-core-setup-<version>-macos-arm64.zip`（解压后双击 `Memory Core.app`）
 - Linux：`memory-core-setup-<version>-linux-x86_64.AppImage`
 
 打开后点“安装并启动”，安装器会复制内置 Node/依赖/模型、写入 token、安装 DSH 插件并注册常驻服务，不需要用户跑脚本。DSH 仍需用户自备；未签名版本可能触发 SmartScreen/Gatekeeper 提示。

@@ -24,6 +24,7 @@
   "build": {
     "appId": "com.stacktime.memorycore.setup",
     "productName": "Memory Core",
+    "npmRebuild": false,
     "asar": true,
     "files": [
       "main.mjs",
@@ -61,7 +62,7 @@
     "mac": {
       "target": [
         {
-          "target": "dmg",
+          "target": "zip",
           "arch": [
             "arm64"
           ]
