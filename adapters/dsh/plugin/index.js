@@ -234,9 +234,9 @@ export function apply(ctx, config = {}) {
     },
   }))
 
-  const webServer = ctx.get('webServer')
-  if (webServer) {
-    ctx.effect(() =>
+  ctx.inject(['webServer'], (hostCtx) => {
+    const webServer = hostCtx.get('webServer')
+    hostCtx.effect(() =>
       webServer.register({
         kind: 'exact',
         path: '/api/dsh-memory-core/status',
@@ -258,7 +258,7 @@ export function apply(ctx, config = {}) {
         },
       }),
     )
-    ctx.effect(() =>
+    hostCtx.effect(() =>
       webServer.register({
         kind: 'exact',
         path: '/api/dsh-memory-core/config',
@@ -297,7 +297,7 @@ export function apply(ctx, config = {}) {
       }),
     )
     const registerMaintenance = (route, corePath, methods, timeoutMs) => {
-      ctx.effect(() => webServer.register({
+      hostCtx.effect(() => webServer.register({
         kind: 'exact',
         path: route,
         auth: 'anonymous',
@@ -339,7 +339,7 @@ export function apply(ctx, config = {}) {
     registerMaintenance('/api/dsh-memory-core/import', '/v1/admin/import', ['POST'], 120000)
     registerMaintenance('/api/dsh-memory-core/switch', '/v1/admin/switch', ['POST'], 15000)
     registerMaintenance('/api/dsh-memory-core/rebuild-embeddings', '/v1/admin/rebuild-embeddings', ['GET', 'POST'], 10000)
-  }
+  })
 
   const watermarks = new Map()
   ctx.on('session/event', (session, event) => {

@@ -45,7 +45,7 @@ Set the token in one of two ways:
 ```sh
 cd memory-core/adapters/dsh/plugin
 npm pack
-dsh plugin --profile web add ./dsh-memory-core-0.3.11.tgz
+dsh plugin --profile web add ./dsh-memory-core-0.3.12.tgz
 ```
 
 Or use **Plugins → Add plugin** with the package directory.

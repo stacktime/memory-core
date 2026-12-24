@@ -6,7 +6,7 @@ A local-first personal memory service. One episode is the single source of truth
 
 Current stage is **P1**: no framework dependencies, Node's native `node:http` + `node:sqlite`; vectors use `@huggingface/transformers` with local ONNX (no external API); LLM extraction with a quality gate, structured reflections, and visibility-scoped digests; rule-based extraction when no LLM is configured.
 
-The DSH plugin is packaged and install-tested; current version **0.3.11**. The token uses the named reference `MEMORY_CORE_TOKEN` and never enters configuration; the plugin ships a settings page with a status panel, schedule, retention, backup/import, and vector rebuild.
+The DSH plugin is packaged and install-tested; current version **0.3.12**. The token uses the named reference `MEMORY_CORE_TOKEN` and never enters configuration; the plugin ships a settings page with a status panel, schedule, retention, backup/import, and vector rebuild.
 
 Installation, persistent service, and desktop packages: [INSTALL.md](INSTALL.md) and [packaging/desktop/README.md](packaging/desktop/README.md).
 
@@ -239,12 +239,12 @@ Person hard filters no longer depend only on the `knownPersons` seed list: `cont
 
 ## DSH plugin (install-tested)
 
-The installable Host bundle lives in [adapters/dsh/plugin](adapters/dsh/plugin), current version **0.3.11**:
+The installable Host bundle lives in [adapters/dsh/plugin](adapters/dsh/plugin), current version **0.3.12**:
 
 ```sh
 cd adapters/dsh/plugin
 npm pack
-dsh plugin --profile web add ./dsh-memory-core-0.3.11.tgz
+dsh plugin --profile web add ./dsh-memory-core-0.3.12.tgz
 ```
 
 You can also use **Plugins → Add plugin** with the package directory. After installation:
