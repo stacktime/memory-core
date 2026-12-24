@@ -1,0 +1,88 @@
+{
+  "name": "memory-core-installer",
+  "version": "0.3.13",
+  "private": true,
+  "type": "module",
+  "description": "Desktop installer for the local Memory Core service and DSH bridge",
+  "homepage": "https://github.com/stacktime/memory-core",
+  "author": {
+    "name": "stacktime",
+    "email": "stacktime@users.noreply.github.com"
+  },
+  "main": "main.mjs",
+  "scripts": {
+    "postinstall": "node node_modules/electron/install.js",
+    "dist": "electron-builder --publish never",
+    "dist:linux": "electron-builder --linux --x64 --publish never",
+    "dist:win": "electron-builder --win --x64 --publish never",
+    "dist:mac": "electron-builder --mac --arm64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.stacktime.memorycore.setup",
+    "productName": "Memory Core",
+    "asar": true,
+    "files": [
+      "main.mjs",
+      "preload.cjs",
+      "renderer.js",
+      "index.html",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "payload",
+        "to": "payload"
+      }
+    ],
+    "directories": {
+      "output": "../../../dist/installer"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "memory-core-setup-${version}-windows-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": false,
+      "deleteAppDataOnUninstall": false
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ],
+      "category": "public.app-category.utilities",
+      "identity": null,
+      "artifactName": "memory-core-setup-${version}-macos-${arch}.${ext}"
+    },
+    "linux": {
+      "maintainer": "stacktime <stacktime@users.noreply.github.com>",
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "category": "Utility",
+      "artifactName": "memory-core-setup-${version}-linux-${arch}.${ext}"
+    }
+  }
+}

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Memory Core 安装器</title>
+    <style>
+      :root { color-scheme: dark; }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+        background: radial-gradient(circle at 20% 0%, #13233f, #0b1220 55%);
+        color: #e2e8f0;
+      }
+      main { max-width: 700px; margin: 0 auto; padding: 34px 28px; }
+      .eyebrow { color: #5eead4; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; }
+      h1 { margin: 8px 0 8px; font-size: 30px; }
+      p { color: #94a3b8; line-height: 1.65; }
+      .card {
+        margin-top: 18px;
+        padding: 18px;
+        border: 1px solid #263449;
+        border-radius: 14px;
+        background: rgba(15, 23, 42, .76);
+      }
+      .row { display: flex; justify-content: space-between; gap: 16px; padding: 6px 0; font-size: 13px; }
+      .row span:first-child { color: #94a3b8; }
+      .row span:last-child { text-align: right; overflow-wrap: anywhere; }
+      button {
+        margin-top: 18px;
+        width: 100%;
+        padding: 12px 16px;
+        border: 0;
+        border-radius: 10px;
+        background: #22c55e;
+        color: #052e16;
+        font: inherit;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      button:disabled { opacity: .55; cursor: wait; }
+      button.secondary { margin-top: 8px; background: #1e293b; color: #e2e8f0; }
+      pre {
+        margin: 14px 0 0;
+        max-height: 170px;
+        overflow: auto;
+        padding: 12px;
+        border-radius: 10px;
+        background: #070d18;
+        color: #cbd5e1;
+        font: 12px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace;
+        white-space: pre-wrap;
+      }
+      .ok { color: #5eead4; }
+      .bad { color: #f87171; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="eyebrow">DeepSeek Harness · local memory</div>
+      <h1>Memory Core</h1>
+      <p>把本地记忆服务、Qwen3 模型和 DSH 桥接插件安装到当前用户。安装器会写入凭据、安装插件并注册常驻服务；不需要终端脚本。</p>
+      <div class="card">
+        <div class="row"><span>版本</span><span id="version">—</span></div>
+        <div class="row"><span>平台</span><span id="platform">—</span></div>
+        <div class="row"><span>dsh</span><span id="dsh">检测中…</span></div>
+        <div class="row"><span>安装位置</span><span id="root">—</span></div>
+      </div>
+      <button id="install">安装并启动</button>
+      <button id="open" class="secondary">安装完成后打开 DSH</button>
+      <pre id="log">等待安装…</pre>
+    </main>
+    <script src="renderer.js"></script>
+  </body>
+</html>

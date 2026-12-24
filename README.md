@@ -6,7 +6,7 @@
 
 当前是 **P1**：核心服务无框架依赖，Node 原生 `node:http` + `node:sqlite`；向量用 `@huggingface/transformers` + 本地 ONNX（无外部 API）；LLM 抽取 + 质量门 + 结构化反思 + 按可见性隔离的摘要；没有 LLM 时自动退回规则抽取。
 
-DSH 插件已打包并实测安装，当前版本 **0.3.12**。令牌使用命名引用 `MEMORY_CORE_TOKEN`，不写进配置；插件带设置页、状态面板、定时、保留策略、备份/导入与向量重建。
+DSH 插件已打包并实测安装，当前版本 **0.3.13**。令牌使用命名引用 `MEMORY_CORE_TOKEN`，不写进配置；插件带设置页、状态面板、定时、保留策略、备份/导入与向量重建。
 
 安装、常驻服务与桌面包说明见 [INSTALL.md](INSTALL.md) 与 [packaging/desktop/README.md](packaging/desktop/README.md)。
 
@@ -195,9 +195,9 @@ node bin/export-db.mjs --db /path/to/memory.db --out ./data/exports/manual
 npm run build:desktop:all
 ```
 
-产物在 `dist/desktop/`：Linux `.tar.gz`、Windows `.zip`、macOS `.tar.gz`，内置 Node、依赖、模型和插件 tgz。解压到固定目录后运行对应安装脚本即可；详见 [packaging/desktop/README.md](packaging/desktop/README.md)。
+发布物改为 Electron 安装向导，产物在 `dist/installer/`：Windows `.exe`、macOS `.dmg`、Linux `.AppImage`。打开后点“安装并启动”，内置 Node/依赖/模型/插件会自动落到用户目录并注册服务；详见 [packaging/desktop/README.md](packaging/desktop/README.md)。
 
-推 `v*` tag 时，[.github/workflows/build.yml](.github/workflows/build.yml) 会自动构建插件 tgz 和三个桌面包，并创建 GitHub Release；手动 `workflow_dispatch` 则只上传 artifacts。
+推 `v*` tag 时，[.github/workflows/build.yml](.github/workflows/build.yml) 会自动构建插件 tgz 和三平台安装器，并创建 GitHub Release；手动 `workflow_dispatch` 则只上传 artifacts。
 
 ## 导入导出
 
@@ -241,12 +241,12 @@ needsRebuild: 0
 
 ## DSH 插件（已实测安装）
 
-可安装的 Host bundle 在 [adapters/dsh/plugin](adapters/dsh/plugin)，当前版本 **0.3.12**：
+可安装的 Host bundle 在 [adapters/dsh/plugin](adapters/dsh/plugin)，当前版本 **0.3.13**：
 
 ```sh
 cd adapters/dsh/plugin
 npm pack
-dsh plugin --profile web add ./dsh-memory-core-0.3.12.tgz
+dsh plugin --profile web add ./dsh-memory-core-0.3.13.tgz
 ```
 
 也可以走 **Plugins → Add plugin** 选目录。安装后：

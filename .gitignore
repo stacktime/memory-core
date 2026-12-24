@@ -5,6 +5,10 @@ data/
 node_modules/
 dist/
 release-notes.md
+packaging/desktop/installer/payload/
+packaging/desktop/installer/node_modules/
+packaging/desktop/installer/dist/
 config/local.json
 adapters/dsh/plugin/*.tgz
 token.txt
+packaging/desktop/installer/package-lock.json

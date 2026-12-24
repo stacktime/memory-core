@@ -91,16 +91,10 @@ curl -s http://127.0.0.1:7801/v1/health
 
 ## 桌面安装包
 
-`packaging/desktop/build.mjs` 会生成三个自包含桌面包（内置 Node、依赖、模型、插件 tgz）：
+桌面端现在是 Electron 安装向导，直接双击可执行安装器：
 
-- `memory-core-<version>-linux-x64.tar.gz`
-- `memory-core-<version>-windows-x64.zip`
-- `memory-core-<version>-macos-arm64.tar.gz`
+- Windows：`memory-core-setup-<version>-windows-x64.exe`
+- macOS：`memory-core-setup-<version>-macos-arm64.dmg`
+- Linux：`memory-core-setup-<version>-linux-x86_64.AppImage`
 
-解压到固定目录后双击：
-
-- Linux：`install.sh`
-- Windows：`install.bat`
-- macOS：`install.command`
-
-安装器会走 `--bundled` 模式：不再 npm install/下载模型，只写 token、装插件、注册常驻服务。DSH 仍需用户自备。当前是可双击的便携安装包，不是带签名的 `.exe`/`.pkg`；原生安装器要对应平台的构建机和签名证书。
+打开后点“安装并启动”，安装器会复制内置 Node/依赖/模型、写入 token、安装 DSH 插件并注册常驻服务，不需要用户跑脚本。DSH 仍需用户自备；未签名版本可能触发 SmartScreen/Gatekeeper 提示。

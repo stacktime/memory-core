@@ -30,8 +30,8 @@ jobs:
           path: adapters/dsh/plugin/dsh-memory-core-*.tgz
           if-no-files-found: error
 
-  desktop:
-    name: Desktop ${{ matrix.platform }}-${{ matrix.arch }}
+  installer:
+    name: Installer ${{ matrix.platform }}-${{ matrix.arch }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -40,15 +40,15 @@ jobs:
           - os: ubuntu-latest
             platform: linux
             arch: x64
-            ext: tar.gz
+            target: linux
           - os: windows-latest
             platform: windows
             arch: x64
-            ext: zip
-          - os: ubuntu-latest
+            target: win
+          - os: macos-15
             platform: macos
             arch: arm64
-            ext: tar.gz
+            target: mac
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -57,7 +57,7 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
       - name: Install dependencies
-        run: npm ci
+        run: npm install
       - name: Cache embedding model
         uses: actions/cache@v6
         with:
@@ -65,18 +65,28 @@ jobs:
           key: qwen3-embedding-0.6b-q8-v1
       - name: Fetch embedding model
         run: node packaging/fetch-model.mjs
-      - name: Build desktop bundle
-        run: node packaging/desktop/build.mjs --platform ${{ matrix.platform }} --arch ${{ matrix.arch }}
-      - name: Rename checksums
-        shell: bash
-        run: cp dist/desktop/SHA256SUMS dist/desktop/SHA256SUMS-${{ matrix.platform }}-${{ matrix.arch }}
-      - name: Upload desktop package
+      - name: Build portable payload
+        run: node packaging/desktop/build.mjs --platform ${{ matrix.platform }} --arch ${{ matrix.arch }} --no-archive
+      - name: Stage installer payload
+        run: node packaging/desktop/installer/stage.mjs --platform ${{ matrix.platform }} --arch ${{ matrix.arch }}
+      - name: Install installer dependencies
+        working-directory: packaging/desktop/installer
+        run: npm install
+      - name: Ensure Electron runtime
+        working-directory: packaging/desktop/installer
+        run: node node_modules/electron/install.js
+      - name: Build executable installer
+        working-directory: packaging/desktop/installer
+        run: npx electron-builder --${{ matrix.target }} --${{ matrix.arch }} --publish never
+      - name: Generate checksums
+        run: node packaging/desktop/installer/checksums.mjs ${{ matrix.platform }} ${{ matrix.arch }}
+      - name: Upload installer
         uses: actions/upload-artifact@v7
         with:
-          name: desktop-${{ matrix.platform }}-${{ matrix.arch }}
+          name: installer-${{ matrix.platform }}-${{ matrix.arch }}
           path: |
-            dist/desktop/memory-core-*-${{ matrix.platform }}-${{ matrix.arch }}.${{ matrix.ext }}
-            dist/desktop/SHA256SUMS-${{ matrix.platform }}-${{ matrix.arch }}
+            dist/installer/memory-core-setup-*
+            dist/installer/SHA256SUMS-*
           if-no-files-found: error
 
   release:
@@ -84,7 +94,7 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     needs:
       - plugin
-      - desktop
+      - installer
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

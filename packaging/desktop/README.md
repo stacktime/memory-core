@@ -1,51 +1,52 @@
-# 桌面安装包
+# 桌面安装器
 
-当前产物是**自包含桌面包**：内置 Node 运行时、依赖、模型、插件 tgz 和安装脚本。解压后双击：
+桌面发行物现在是 **Electron 安装向导**，不再要求用户解压后跑 `.sh/.bat/.command`。
 
-- Linux：`install.sh`
-- Windows：`install.bat`
-- macOS：`install.command`
+产物：
 
-安装脚本会调用 `app/bin/install.mjs --bundled`：跳过 npm/模型下载，写入 token、安装插件，并注册常驻服务。DSH 仍需用户自备。
+- Windows：`memory-core-setup-<version>-windows-x64.exe`（NSIS，一键安装到当前用户）
+- macOS：`memory-core-setup-<version>-macos-arm64.dmg`
+- Linux：`memory-core-setup-<version>-linux-x86_64.AppImage`
 
-**先解压到固定位置再安装**：Linux systemd、macOS LaunchAgent 和 Windows 启动项都会写入绝对路径，安装后移动目录会导致服务找不到程序。
+双击安装器后，界面点击“安装并启动”即可。安装器会把内置的 Node、依赖、模型和插件复制到当前用户目录，然后调用 `app/bin/install.mjs --bundled` 完成 token、DSH 插件和常驻服务注册。DSH 仍需用户自备；安装器会检查 `dsh` 命令。
+
+## 安装位置
+
+- Windows：`%LOCALAPPDATA%\MemoryCore`
+- macOS：`~/Library/Application Support/MemoryCore`
+- Linux：`~/.local/share/memory-core`
+
+安装目录固定；服务注册使用这个绝对路径，安装后不要手动移动。
 
 ## 构建
 
+安装器由现有 portable payload 派生：
+
 ```sh
-npm run build:desktop                 # 当前平台
-npm run build:desktop -- --no-model   # 不打包模型，FTS-only，体积更小
-npm run build:desktop:all             # linux-x64 + windows-x64 + macos-arm64
+# 1. 生成当前平台的 payload bundle
+npm run build:desktop
+
+# 2. 复制 app/runtime 到 installer payload
+node packaging/desktop/installer/stage.mjs --platform linux --arch x64
+
+# 3. 安装 Electron 构建依赖并产出可执行安装器
+cd packaging/desktop/installer
+npm install
+npx electron-builder --linux --x64 --publish never
 ```
 
-产物在 `dist/desktop/`：
+平台命令分别是 `--linux --x64`、`--win --x64`、`--mac --arm64`；产物在 `dist/installer/`。Linux 当前只发 AppImage；deb 需要额外的 fpm 下载，网络稳定后再补。
 
-- `memory-core-<version>-linux-x64.tar.gz`
-- `memory-core-<version>-windows-x64.zip`
-- `memory-core-<version>-macos-arm64.tar.gz`
-- `SHA256SUMS`（构建后自动生成）
+CI 的 `.github/workflows/build.yml` 会按平台构建 `.exe/.dmg/.AppImage/.deb`，并生成 `SHA256SUMS-<platform>-<arch>`。macOS 使用 `macos-15` arm64 runner；Linux/Windows 分别用各自 runner。
 
-Windows/macOS 的 Node 运行时会从 nodejs.org 下载；Linux x64 直接复用当前 Node。
-
-## GitHub Actions
-
-仓库自带 `.github/workflows/build.yml`：
-
-- `workflow_dispatch`：构建插件 tgz + Linux/Windows/macOS 三个桌面包，上传为 artifacts；
-- 推 `v*` tag：构建完成后自动创建 GitHub Release 并挂上全部资产；
-- macOS arm64 在 ubuntu runner 上交叉构建（下载 darwin Node + onnx 平台库），避免 `macos-14` 退役和 macOS runner 排队；
-- 模型从 hf-mirror 下载并用 Actions cache 缓存（key `qwen3-embedding-0.6b-q8-v1`）。
-
-插件离线包是 `adapters/dsh/plugin/dsh-memory-core-<version>.tgz`；桌面包和 `SHA256SUMS` 在 `dist/desktop/`。
-
-## 平台服务
+## 常驻服务
 
 - Linux：systemd user（无 systemd 时 supervisor）
-- Windows：当前用户登录启动项（`Startup\memory-core.vbs`，免管理员），内部用 supervisor 守护并自动重启
+- Windows：当前用户登录启动项（`Startup\memory-core.vbs`，免管理员），内部 supervisor 守护
 - macOS：`~/Library/LaunchAgents/com.memory-core.service.plist`
 
-## 已知边界
+## 边界
 
-- Windows/macOS 包在 Linux 上只能构建和检查目录结构，不能执行验证；正式发布前要在对应平台跑一次。
-- 这些是可双击的便携安装包，不是带签名的 `.exe`/`.pkg`。要做系统级原生安装器，需要 Windows NSIS/WiX 和 macOS pkgbuild 的构建机与签名证书。
-- macOS x64 的 onnxruntime 二进制当前依赖包未提供，先做 arm64。
+- 当前安装器**未签名**；Windows SmartScreen 和 macOS Gatekeeper 可能提示，正式分发需要代码签名/公证。
+- macOS 先做 arm64；x64 的 onnxruntime 依赖未包含。
+- 安装器只支持图形桌面环境；服务器/无桌面环境仍可手动用 `install.sh` 或 `npm start`。
