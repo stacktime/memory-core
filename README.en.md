@@ -2,58 +2,119 @@
 
 [中文](README.md) | [English](README.en.md)
 
-A local-first personal memory service. One episode is the single source of truth; FTS5 plus local vector hybrid retrieval; workspace/visibility is enforced before retrieval; a nightly batch builds summaries.
+## Project overview
 
-Current stage is **P1**: no framework dependencies, Node's native `node:http` + `node:sqlite`; vectors use `@huggingface/transformers` with local ONNX (no external API); LLM extraction with a quality gate, structured reflections, and visibility-scoped digests; rule-based extraction when no LLM is configured.
+Memory Core is a **local-first personal memory service**. It runs independently on your machine and owns storage, retrieval, summaries, retention, and backups. The DSH plugin is one bridge: it captures turns, injects relevant memories on the first step, and exposes `memory_search` / `memory_health`.
 
-The DSH plugin is packaged and install-tested; current version **0.3.13**. The token uses the named reference `MEMORY_CORE_TOKEN` and never enters configuration; the plugin ships a settings page with a status panel, schedule, retention, backup/import, and vector rebuild.
+```text
+DSH ──plugin──▶ http://127.0.0.1:7801 ──▶ memory-core
+                                         ├─ SQLite / FTS5
+                                         ├─ Qwen3 ONNX vectors
+                                         └─ digests / cold tiers / backups
+```
 
-Installation, persistent service, and desktop packages: [INSTALL.md](INSTALL.md) and [packaging/desktop/README.md](packaging/desktop/README.md).
+### Capabilities
+
+- capture `turn/end` user/assistant text into the workspace, with idempotent message IDs;
+- inject core memory, recent digests, and cited episodes on the first step;
+- hybrid FTS5 + Qwen3 vector retrieval; hard time/person/place cues still use SQL;
+- `active → cold → archived` retention (tier changes only, never deletion);
+- settings for schedule, retention, backup, import, one-click DB switch, and vector rebuild;
+- local data and DSH-credential tokens; no cloud memory store.
+
+### Components
+
+| Component | Role |
+|---|---|
+| `memory-core` service | Local HTTP service on `127.0.0.1:7801`; owns SQLite, vectors, digests, backups |
+| DSH plugin `dsh-memory-core` | Capture, injection, tools, and settings bridge; disabling it does not delete memories |
+| Electron installer | Copies the bundled service/model/plugin and registers a persistent service |
+
+### Requirements
+
+| Dependency | Notes |
+|---|---|
+| **DSH** | Web profile; the plugin declares `engines.dsh: ^0.3.0-rc.2` |
+| **Node.js** | **24.22.3+ (24 LTS) or 26.13.1+ (26 LTS)**; current build uses 24.24.0 |
+| **npm** | Needed for source installs and builds |
+| **Qwen3-Embedding-0.6B** | Optional q8 ONNX, ~601MB; FTS fallback when absent |
+| Disk | ~1.3GB with model; ~700MB without |
+
+Installers target Windows x64, Linux x64, and macOS arm64. Source runs on any supported Node platform.
+
+### How to use
+
+New users should download the **v0.3.13 installer** for their OS, open it, and click “Install & start”. It copies the bundled Node/dependencies/model, writes the token, installs the DSH plugin, and registers the service.
+
+For source installs and systemd/launchd/supervisor details, see [INSTALL.md](INSTALL.md). Installer build details are in [packaging/desktop/README.md](packaging/desktop/README.md).
 
 ## Quick start
 
-Requires Node **24.22.3+ (24 LTS line) or 26.13.1+ (26 LTS line)**, aligned with DSH 0.3.0-rc.1; the current build uses 24.24.0. Install dependencies (`@huggingface/transformers`) and prepare the local Qwen3 model (see “Vector retrieval”).
+This path assumes no prior knowledge of the project. Use the installer first; the manual path is only for cases where the installer is unavailable.
 
-For a new user, run the installer:
-
-```sh
-./install.sh
-```
-
-It installs dependencies, optionally downloads the model, writes the DSH credential, installs the plugin, and registers a persistent service. See [INSTALL.md](INSTALL.md) for options and systemd/launchd/fallback details (Chinese).
-
-Developer manual path:
+### 0. Prepare DSH
 
 ```sh
-npm install
+dsh --version
 ```
 
-The repo ships `.npmrc` with `ignore-scripts=true`: `onnxruntime-node`'s install script tries to fetch a build list (302-blocked locally), but the package includes the Linux x64 binary, so skipping scripts is enough; text inference does not need sharp.
+The installer bundles Node; source installs require **24.22.3+ (24 LTS) or 26.13.1+ (26 LTS)**.
+
+### 1. Download the installer
+
+From the [v0.3.13 release](https://github.com/stacktime/memory-core/releases/tag/v0.3.13):
+
+| OS | File |
+|---|---|
+| Windows x64 | `memory-core-setup-0.3.13-windows-x64.exe` |
+| Linux x64 | `memory-core-setup-0.3.13-linux-x86_64.AppImage` |
+| macOS arm64 | `memory-core-setup-0.3.13-macos-arm64.zip` (contains `Memory Core.app`) |
+
+Installers are unsigned; SmartScreen/Gatekeeper may warn. On Linux, `chmod +x` the AppImage if needed and use `--appimage-extract-and-run` when FUSE is unavailable.
+
+### 2. Open and install
+
+Double-click the installer (unzip the macOS file and open `Memory Core.app`). It checks for `dsh`, copies its bundled payload to the user directory, writes or reuses `MEMORY_CORE_TOKEN`, installs the DSH plugin, and registers a persistent service. Click **Install & start**.
+
+### 3. Verify
+
+```sh
+curl -s http://127.0.0.1:7801/v1/health
+```
+
+Expect `{"ok":true,...,"vector":"ready"}`. `unavailable` means the model is missing, but FTS still works.
+
+### 4. Connect DSH
+
+Refresh DSH and open **Settings → Memory Core**. The status dot should be green; the panel shows episodes, vectors, inbox, people, and workspaces. A red/401 state means the core is not running or the credential does not match.
+
+### 5. First conversation
+
+In one workspace, say “Remember: I need to go to the hospital next Wednesday.” End the turn, then ask “What do I need to do next Wednesday?” The plugin injects relevant memory and the model can call `memory_search`. Raw inbox messages are searchable as `kind='raw'`; formal episodes are built by the nightly batch.
+
+### 6. Back up
+
+Settings → **Backup & maintenance** → **Export backup**. The default output is `data/exports/` with a consistent SQLite snapshot and JSONL.
+
+### Manual source install
 
 ```sh
 cd memory-core
-npm start                      # http://127.0.0.1:7801
-
-# In another terminal: load 20 demo events and run one nightly batch
-MEMORY_CORE_TOKEN=change-me npm run seed
-
-curl -s -X POST http://127.0.0.1:7801/v1/context \
-  -H 'authorization: Bearer change-me' \
-  -H 'content-type: application/json' \
-  -d '{"channel":"dsh","conversationId":"session-movie","conversationKind":"private","recentMessages":[{"role":"user","text":"前天中午我们做了什么"}]}'
+npm install
+npm run fetch:model        # optional; FTS fallback if skipped
+export MEMORY_CORE_TOKEN='a-random-token'
+npm start
 ```
 
-Tests:
+Create the same `MEMORY_CORE_TOKEN` in DSH credentials (or export it before launching DSH), then:
 
 ```sh
-npm test
+cd adapters/dsh/plugin
+npm pack
+dsh plugin --profile web add ./dsh-memory-core-0.3.13.tgz
 ```
 
-Verify the extraction prompt against a real model once:
-
-```sh
-npm run smoke:llm
-```
+Refresh DSH. For persistent service setup, see [INSTALL.md](INSTALL.md).
 
 ## Model configuration
 
@@ -195,7 +256,7 @@ The “Backup & maintenance” card can also export manually, show the five late
 npm run build:desktop:all
 ```
 
-Releases now ship an Electron setup wizard: Windows `.exe`, macOS `.zip` (contains the `.app`), and Linux `.AppImage` under `dist/installer/`. Open it and click “Install”; the built-in Node, dependencies, model, and plugin are copied to the user directory and the service is registered. See [packaging/desktop/README.md](packaging/desktop/README.md).
+This command only builds the portable payload. The released Electron setup wizard is built from `packaging/desktop/installer` into `dist/installer/`: Windows `.exe`, macOS `.zip` (contains the `.app`), and Linux `.AppImage`. See [packaging/desktop/README.md](packaging/desktop/README.md) for the build steps.
 
 ## Import
 

@@ -2,58 +2,189 @@
 
 [中文](README.md) | [English](README.en.md)
 
-本地优先的个人记忆服务。目标：一条 episode 作为唯一事实源，FTS5 + 本地向量混合检索，按工作区/可见性隔离，夜间批次生成摘要。
+## 项目介绍
 
-当前是 **P1**：核心服务无框架依赖，Node 原生 `node:http` + `node:sqlite`；向量用 `@huggingface/transformers` + 本地 ONNX（无外部 API）；LLM 抽取 + 质量门 + 结构化反思 + 按可见性隔离的摘要；没有 LLM 时自动退回规则抽取。
+memory-core 是一个**本地优先的个人记忆服务**。它独立运行在本机，负责保存、检索、摘要和备份记忆；DSH 插件只是它的一个桥接入口，负责把对话写进服务、在会话首步取回相关记忆，并提供 `memory_search` / `memory_health` 工具。
 
-DSH 插件已打包并实测安装，当前版本 **0.3.13**。令牌使用命名引用 `MEMORY_CORE_TOKEN`，不写进配置；插件带设置页、状态面板、定时、保留策略、备份/导入与向量重建。
+```text
+DSH ──插件桥接──▶ http://127.0.0.1:7801 ──▶ memory-core
+                                             ├─ SQLite / FTS5
+                                             ├─ Qwen3 ONNX 向量
+                                             └─ 摘要 / 冷层 / 备份
+```
 
-安装、常驻服务与桌面包说明见 [INSTALL.md](INSTALL.md) 与 [packaging/desktop/README.md](packaging/desktop/README.md)。
+### 能做什么
+
+- **自动采集**：`turn/end` 把 user/assistant 文本写入对应工作区，消息 ID 幂等；
+- **首步注入**：会话开始时注入核心记忆、最近摘要和带出处的相关情节；
+- **混合检索**：FTS5 + Qwen3-Embedding 向量，RRF 融合；时间/人物/地点硬条件优先走 SQL；
+- **记忆分层**：热层 → 冷层 → 归档，只改层级，不删除；`0` 表示永不归档；
+- **完整运维**：设置页可调定时/批次、保留策略、备份、导入、一键换库和向量重建；
+- **本地优先**：数据库、模型和备份都在本机；令牌放 DSH 凭据，不写进配置。
+
+### 组成部分
+
+| 组件 | 作用 |
+|---|---|
+| `memory-core` 服务 | 本地 HTTP 服务，默认 `127.0.0.1:7801`；拥有 SQLite、向量、摘要和备份 |
+| DSH 插件 `dsh-memory-core` | DSH 的采集/注入/工具/设置页桥接；停用插件不会删除记忆 |
+| Electron 安装器 | 双击安装服务、模型和插件，并注册常驻服务 |
+
+### 依赖
+
+| 依赖 | 说明 |
+|---|---|
+| **DSH** | 需要 Web profile 的 DSH；插件当前 `engines.dsh` 为 `^0.3.0-rc.2` |
+| **Node.js** | **24.22.3+（24 LTS 线）或 26.13.1+（26 LTS 线）**，当前构建使用 24.24.0 |
+| **npm** | 手动安装或从源码构建时需要 |
+| **Qwen3-Embedding-0.6B** | 可选；q8 ONNX 约 601MB。缺失时自动退回 FTS，服务仍可用 |
+| 磁盘 | 含模型和依赖约 1.3GB；不含模型约 700MB |
+| 网络 | 首次安装 npm 依赖和下载模型时需要 |
+
+安装器支持 Windows x64、Linux x64、macOS arm64。Linux 也可直接从源码运行。
+
+### 怎么用
+
+推荐新用户直接使用 **v0.3.13 Release 的安装器**：下载对应系统文件，双击，点“安装并启动”。安装器会自动复制内置 Node/依赖/模型、写入令牌、安装 DSH 插件并注册常驻服务。
+
+源码使用、常驻服务（systemd / launchd / supervisor）见 [INSTALL.md](INSTALL.md)；安装器构建细节见 [packaging/desktop/README.md](packaging/desktop/README.md)。
 
 ## 快速开始
 
-要求 Node **24.22.3+（24 LTS 线）或 26.13.1+（26 LTS 线）**，与 DSH 0.3.0-rc.1 对齐；当前使用 24.24.0。先安装依赖（`@huggingface/transformers`），并准备本地 Qwen3 模型（见“向量检索”）。
+下面按“从未接触过这个项目”的顺序来。推荐先用安装器；只有安装器不可用时才看手动步骤。
 
-新用户推荐直接跑安装脚本：
+### 0. 准备 DSH
 
-```sh
-./install.sh
-```
-
-它会安装依赖、可选下载模型、写入 DSH 凭据、安装插件并注册常驻服务；参数和 systemd/launchd/fallback 说明见 [INSTALL.md](INSTALL.md)。
-
-开发者手动流程：
+先确认 DSH 已经安装，并且使用 Web profile：
 
 ```sh
-npm install
+dsh --version
 ```
 
-项目自带 `.npmrc` 设置 `ignore-scripts=true`：`onnxruntime-node` 的安装脚本会尝试下载 build list（本机会被 302 拦截），但它自带 Linux x64 二进制，跳过脚本即可；`@huggingface/transformers` 的文本推理不依赖 sharp。
+安装器内置 Node，所以用安装器时不需要另外装 Node。手动从源码运行才需要 **Node 24.22.3+（24 LTS 线）或 26.13.1+（26 LTS 线）**。
+
+### 1. 下载安装器
+
+打开最新的 [v0.3.13 Release](https://github.com/stacktime/memory-core/releases/tag/v0.3.13)，按系统下载：
+
+| 系统 | 文件 |
+|---|---|
+| Windows x64 | `memory-core-setup-0.3.13-windows-x64.exe` |
+| Linux x64 | `memory-core-setup-0.3.13-linux-x86_64.AppImage` |
+| macOS arm64 | `memory-core-setup-0.3.13-macos-arm64.zip`（解压后得到 `Memory Core.app`） |
+
+安装器目前未签名：Windows 可能弹 SmartScreen，macOS 可能弹 Gatekeeper，Linux 可能需要先 `chmod +x`。
+
+### 2. 打开安装器
+
+- **Windows**：双击 `.exe`；
+- **Linux**：给 AppImage 可执行权限后双击；如果系统缺 FUSE，可用 `./memory-core-setup-*.AppImage --appimage-extract-and-run`；
+- **macOS**：解压 zip，双击 `Memory Core.app`；若被拦截，右键 → 打开。
+
+安装器会先检查 `dsh`。找不到时按提示把 DSH 加入 PATH，或先在终端确认 `which dsh` / `where dsh`。
+
+### 3. 点击“安装并启动”
+
+安装器会自动：
+
+1. 把内置 Node、依赖、Qwen3 模型和插件复制到当前用户目录；
+2. 写入或复用 `MEMORY_CORE_TOKEN`（DSH 凭据 + core 配置）；
+3. 安装 DSH 插件；
+4. 注册常驻服务（Windows 登录启动项 / macOS LaunchAgent / Linux systemd user 或 supervisor）；
+5. 启动 core 并等待健康检查。
+
+复制模型需要一点时间，界面日志会持续输出。
+
+### 4. 验证服务
+
+```sh
+curl -s http://127.0.0.1:7801/v1/health
+```
+
+应看到类似：
+
+```json
+{"ok":true,"service":"memory-core","episodes":0,"vector":"ready"}
+```
+
+`vector: ready` 表示模型加载成功；如果显示 `unavailable`，服务仍可用，只是暂时走 FTS。
+
+### 5. 连接 DSH
+
+刷新 DSH 页面，打开 **设置 → Memory Core**：
+
+- 状态点应为绿色；
+- 能看到 episode、向量索引、inbox、人物、工作区等计数；
+- 如果红色/401，检查 DSH 凭据 `MEMORY_CORE_TOKEN` 与 core 的 token 是否一致。
+
+### 6. 第一次对话
+
+在同一工作区聊几轮，例如：
+
+1. “记住：我下周三要去医院。”
+2. 结束当前回合；
+3. 再问：“我下周三要做什么？”
+
+插件会在下一回合首步注入相关记忆，也可以让模型调用 `memory_search`。当天的 inbox 内容通常可以立即被 `kind='raw'` 搜到；正式 episode 由夜间批次整理。
+
+### 7. 先做一次备份
+
+设置页 → **备份与维护** → **立即导出备份**。备份默认在 memory-core 的 `data/exports/`，包含完整 SQLite 快照和 JSONL。
+
+---
+
+### 安装器不可用时：源码手动启动
+
+#### 1. 安装依赖
 
 ```sh
 cd memory-core
-npm start                      # http://127.0.0.1:7801
-
-# 另一个终端：灌 20 条演示事件并跑一次夜间批次
-MEMORY_CORE_TOKEN=change-me npm run seed
-
-curl -s -X POST http://127.0.0.1:7801/v1/context \
-  -H 'authorization: Bearer change-me' \
-  -H 'content-type: application/json' \
-  -d '{"channel":"dsh","conversationId":"session-movie","conversationKind":"private","recentMessages":[{"role":"user","text":"前天中午我们做了什么"}]}'
+npm install
 ```
 
-测试：
+项目自带 `.npmrc` 的 `ignore-scripts=true`，用于绕开 `onnxruntime-node` 安装脚本的 build-list 下载；它自带 Linux x64 二进制，文本推理不依赖 sharp。
+
+#### 2. 准备模型（可选）
 
 ```sh
-npm test
+npm run fetch:model
 ```
 
-单独验证抽取提示词（会真实调用一次模型）：
+Qwen3-Embedding-0.6B q8 约 601MB。跳过也可以，服务会退回 FTS。
+
+#### 3. 设置 token 并启动
 
 ```sh
-npm run smoke:llm
+export MEMORY_CORE_TOKEN='换成一串随机值'
+npm start
 ```
+
+默认监听 `http://127.0.0.1:7801`。然后在 DSH 凭据里创建同名 `MEMORY_CORE_TOKEN`，值保持一致；没有凭据 UI 时，在启动 DSH 前导出同名环境变量。
+
+#### 4. 安装插件
+
+```sh
+cd adapters/dsh/plugin
+npm pack
+dsh plugin --profile web add ./dsh-memory-core-0.3.13.tgz
+```
+
+刷新 DSH 页面，回到 **设置 → Memory Core**。
+
+#### 5. 常驻服务
+
+Linux/macOS 的 systemd/launchd 配置、参数和日志见 [INSTALL.md](INSTALL.md)。
+
+### 遇到问题
+
+| 现象 | 先检查 |
+|---|---|
+| 页面红色 / 401 | core 是否启动、token 是否与 DSH 凭据一致 |
+| 找不到 `dsh` | 安装 DSH，或把它的 bin 目录加入 PATH |
+| `vector: unavailable` | 模型文件是否在 `data/models/qwen3-embedding-0.6b`；FTS 仍可用 |
+| 有对话但搜不到 | 是否同一工作区（按 cwd 隔离）、采集开关是否打开、回合是否结束 |
+| Linux AppImage 打不开 | 缺 FUSE 时用 `--appimage-extract-and-run`，或使用源码启动 |
+| macOS 提示损坏/未验证 | 右键 → 打开；这是未签名安装器的 Gatekeeper 提示 |
 
 ## 模型配置
 
@@ -195,7 +326,7 @@ node bin/export-db.mjs --db /path/to/memory.db --out ./data/exports/manual
 npm run build:desktop:all
 ```
 
-发布物改为 Electron 安装向导，产物在 `dist/installer/`：Windows `.exe`、macOS `.zip`（内含 `.app`）、Linux `.AppImage`。打开后点“安装并启动”，内置 Node/依赖/模型/插件会自动落到用户目录并注册服务；详见 [packaging/desktop/README.md](packaging/desktop/README.md)。
+这条命令只构建 portable payload；真正发布物由 `packaging/desktop/installer` 的 Electron 安装向导产出，在 `dist/installer/`：Windows `.exe`、macOS `.zip`（内含 `.app`）、Linux `.AppImage`。构建步骤和目录说明见 [packaging/desktop/README.md](packaging/desktop/README.md)。
 
 推 `v*` tag 时，[.github/workflows/build.yml](.github/workflows/build.yml) 会自动构建插件 tgz 和三平台安装器，并创建 GitHub Release；手动 `workflow_dispatch` 则只上传 artifacts。
 
