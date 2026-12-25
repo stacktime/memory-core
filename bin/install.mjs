@@ -76,6 +76,12 @@ function findDshBinary() {
       path.join(process.env.APPDATA ?? '', 'npm', 'dsh.cmd'),
       path.join(process.env.ProgramFiles ?? '', 'nodejs', 'dsh.cmd'),
       path.join(process.env.LOCALAPPDATA ?? '', 'Programs', 'dsh', 'dsh.exe'),
+      path.join(process.env.LOCALAPPDATA ?? '', 'pnpm', 'dsh.cmd'),
+      path.join(process.env.LOCALAPPDATA ?? '', 'Volta', 'bin', 'dsh.exe'),
+      path.join(home, '.volta', 'bin', 'dsh.exe'),
+      path.join(home, 'scoop', 'shims', 'dsh.cmd'),
+      path.join(process.env.ProgramData ?? '', 'chocolatey', 'bin', 'dsh.exe'),
+      path.join(process.env.LOCALAPPDATA ?? '', 'Microsoft', 'WinGet', 'Links', 'dsh.exe'),
     )
   } else {
     candidates.push(
@@ -83,6 +89,11 @@ function findDshBinary() {
       '/usr/local/bin/dsh',
       path.join(home, '.local', 'bin', 'dsh'),
       path.join(home, '.npm-global', 'bin', 'dsh'),
+      path.join(home, '.volta', 'bin', 'dsh'),
+      path.join(home, '.asdf', 'shims', 'dsh'),
+      path.join(home, '.bun', 'bin', 'dsh'),
+      path.join(home, '.local', 'share', 'pnpm', 'dsh'),
+      '/snap/bin/dsh',
     )
   }
   for (const candidate of candidates) {
@@ -118,7 +129,7 @@ function findDshBinary() {
     return null
   }
   for (const root of roots) {
-    const found = visit(root, 3)
+    const found = visit(root, 4)
     if (found) return found
   }
   return null

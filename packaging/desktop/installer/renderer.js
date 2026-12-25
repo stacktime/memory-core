@@ -21,6 +21,14 @@ window.memoryInstaller.info().then((info) => {
   }
 })
 
+$('choose').addEventListener('click', async () => {
+  const selected = await window.memoryInstaller.chooseDsh()
+  if (!selected) return
+  $('dsh').textContent = selected
+  button.textContent = '安装并启动'
+  append(`\n已手动选择 dsh：${selected}\n`)
+})
+
 button.addEventListener('click', async () => {
   if (busy) return
   busy = true

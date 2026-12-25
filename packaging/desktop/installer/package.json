@@ -1,6 +1,6 @@
 {
   "name": "memory-core-installer",
-  "version": "0.3.14",
+  "version": "0.3.15",
   "private": true,
   "type": "module",
   "description": "Desktop installer for the local Memory Core service and DSH bridge",

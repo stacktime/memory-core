@@ -3,11 +3,12 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawn, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { app, BrowserWindow, ipcMain, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const isWin = process.platform === 'win32'
 const isMac = process.platform === 'darwin'
+let chosenDsh = null
 const payloadRoot = app.isPackaged
   ? path.join(process.resourcesPath, 'payload')
   : path.join(__dirname, 'payload')
@@ -32,6 +33,7 @@ function extraPath() {
 }
 
 function whichDsh() {
+  if (chosenDsh && fs.existsSync(chosenDsh)) return chosenDsh
   const explicit = process.env.DSH_BIN
   if (explicit && fs.existsSync(explicit)) return explicit
   const candidates = isWin
@@ -39,12 +41,23 @@ function whichDsh() {
         path.join(process.env.APPDATA ?? '', 'npm', 'dsh.cmd'),
         path.join(process.env.ProgramFiles ?? '', 'nodejs', 'dsh.cmd'),
         path.join(process.env.LOCALAPPDATA ?? '', 'Programs', 'dsh', 'dsh.exe'),
+        path.join(process.env.LOCALAPPDATA ?? '', 'pnpm', 'dsh.cmd'),
+        path.join(process.env.LOCALAPPDATA ?? '', 'Volta', 'bin', 'dsh.exe'),
+        path.join(os.homedir(), '.volta', 'bin', 'dsh.exe'),
+        path.join(os.homedir(), 'scoop', 'shims', 'dsh.cmd'),
+        path.join(process.env.ProgramData ?? '', 'chocolatey', 'bin', 'dsh.exe'),
+        path.join(process.env.LOCALAPPDATA ?? '', 'Microsoft', 'WinGet', 'Links', 'dsh.exe'),
       ]
     : [
         '/opt/homebrew/bin/dsh',
         '/usr/local/bin/dsh',
         path.join(os.homedir(), '.local', 'bin', 'dsh'),
         path.join(os.homedir(), '.npm-global', 'bin', 'dsh'),
+        path.join(os.homedir(), '.volta', 'bin', 'dsh'),
+        path.join(os.homedir(), '.asdf', 'shims', 'dsh'),
+        path.join(os.homedir(), '.bun', 'bin', 'dsh'),
+        path.join(os.homedir(), '.local', 'share', 'pnpm', 'dsh'),
+        '/snap/bin/dsh',
       ]
   for (const candidate of candidates) if (candidate && fs.existsSync(candidate)) return candidate
   const env = { ...process.env, PATH: extraPath() }
@@ -150,6 +163,16 @@ ipcMain.handle('installer:info', () => ({
   platform: process.platform,
   arch: process.arch,
 }))
+
+ipcMain.handle('installer:choose-dsh', async () => {
+  const result = await dialog.showOpenDialog({
+    title: '选择 dsh 可执行文件',
+    properties: ['openFile'],
+  })
+  if (result.canceled || !result.filePaths[0]) return null
+  chosenDsh = result.filePaths[0]
+  return chosenDsh
+})
 
 ipcMain.handle('installer:start', async (event) => {
   const sender = event.sender

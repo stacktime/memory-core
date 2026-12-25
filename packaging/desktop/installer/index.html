@@ -41,6 +41,15 @@
       }
       button:disabled { opacity: .55; cursor: wait; }
       button.secondary { margin-top: 8px; background: #1e293b; color: #e2e8f0; }
+      .link {
+        margin-top: 6px;
+        padding: 0;
+        width: auto;
+        background: none;
+        color: #5eead4;
+        font-size: 12px;
+        text-align: left;
+      }
       pre {
         margin: 14px 0 0;
         max-height: 170px;
@@ -65,6 +74,7 @@
         <div class="row"><span>版本</span><span id="version">—</span></div>
         <div class="row"><span>平台</span><span id="platform">—</span></div>
         <div class="row"><span>dsh</span><span id="dsh">检测中…</span></div>
+        <button id="choose" class="link" type="button">找不到？手动选择 dsh 可执行文件</button>
         <div class="row"><span>安装位置</span><span id="root">—</span></div>
       </div>
       <button id="install">安装并启动</button>
