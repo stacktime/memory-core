@@ -2,6 +2,8 @@
 
 桌面发行物现在是 **Electron 安装向导**，不再要求用户解压后跑 `.sh/.bat/.command`。
 
+> Windows 从 0.3.16 起改为独立的 `memory-core-launcher-*.exe`：不内置 Node/模型/依赖，按需从官方源下载；见 [`packaging/launcher/README.md`](../launcher/README.md)。本文其余内容适用于 Linux/macOS 安装器。
+
 产物：
 
 - Windows：`memory-core-setup-<version>-windows-x64.exe`（NSIS，一键安装到当前用户）

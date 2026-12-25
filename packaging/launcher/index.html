@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Memory Core 启动器</title>
+    <style>
+      :root { color-scheme: dark; }
+      * { box-sizing: border-box; }
+      body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif; background: radial-gradient(circle at 15% 0%, #162744, #0b1220 58%); color: #e2e8f0; }
+      main { max-width: 860px; margin: 0 auto; padding: 28px; }
+      h1 { margin: 6px 0 4px; font-size: 28px; }
+      .sub { color: #94a3b8; font-size: 13px; }
+      .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 18px; }
+      .card { padding: 14px; border: 1px solid #263449; border-radius: 12px; background: rgba(15, 23, 42, .78); }
+      .card h2 { margin: 0 0 10px; font-size: 14px; color: #5eead4; }
+      .line { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; font-size: 12px; }
+      .line span:first-child { color: #94a3b8; }
+      .line span:last-child { text-align: right; overflow-wrap: anywhere; }
+      input, select { width: 100%; padding: 7px 9px; border: 1px solid #334155; border-radius: 7px; background: #0b1220; color: #e2e8f0; font: inherit; }
+      label { display: grid; gap: 3px; font-size: 12px; color: #94a3b8; margin-top: 7px; }
+      button { padding: 8px 11px; border: 1px solid #475569; border-radius: 8px; background: #1e293b; color: #e2e8f0; font: inherit; cursor: pointer; }
+      button.primary { background: #22c55e; border-color: #22c55e; color: #052e16; font-weight: 700; }
+      button:disabled { opacity: .5; cursor: wait; }
+      .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+      pre { margin: 16px 0 0; max-height: 190px; overflow: auto; padding: 12px; border-radius: 10px; background: #070d18; color: #cbd5e1; font: 12px/1.5 ui-monospace, Menlo, monospace; white-space: pre-wrap; }
+      .warn { color: #fbbf24; font-size: 12px; line-height: 1.5; }
+      .ok { color: #5eead4; }
+      .bad { color: #f87171; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="sub">DeepSeek Harness · local memory</div>
+      <h1>Memory Core 启动器</h1>
+      <div class="sub">只管理环境和服务；Node、模型、依赖按需下载，不随启动器打包。</div>
+      <div class="grid">
+        <section class="card">
+          <h2>环境检查</h2>
+          <div class="line"><span>Node</span><span id="node">检测中…</span></div>
+          <div class="line"><span>npm</span><span id="npm">检测中…</span></div>
+          <div class="line"><span>dsh</span><span id="dsh">检测中…</span></div>
+          <div class="line"><span>模型</span><span id="model">—</span></div>
+          <div class="line"><span>服务</span><span id="service">—</span></div>
+          <label>Node 版本<select id="nodeVersion"><option value="24.22.3">24.22.3（推荐）</option><option value="26.13.1">26.13.1</option></select></label>
+          <div class="actions">
+            <button id="check">检查环境</button>
+            <button id="installNode">下载/切换 Node</button>
+            <button id="chooseDsh">选择 dsh</button>
+          </div>
+        </section>
+        <section class="card">
+          <h2>服务安装</h2>
+          <label>服务端口<input id="port" type="number" value="7801" /></label>
+          <label>数据库路径<input id="dbPath" placeholder="默认 app/data/memory.db" /></label>
+          <label>令牌<input id="token" placeholder="留空自动生成" /></label>
+          <label><input id="withModel" type="checkbox" /> 下载 Qwen3 模型（约 601MB，可选）</label>
+          <div class="actions">
+            <button class="primary" id="install">安装/更新并启动</button>
+            <button id="uninstall">卸载服务</button>
+          </div>
+          <div class="warn" id="skipHint"></div>
+        </section>
+        <section class="card">
+          <h2>配置与自启动</h2>
+          <div class="line"><span>自启动</span><span id="autostart">—</span></div>
+          <div class="actions">
+            <button id="save">保存配置并检查</button>
+            <button id="autostartOn">开启自启动</button>
+            <button id="autostartOff">关闭自启动</button>
+            <button id="openDsh">打开 DSH</button>
+          </div>
+        </section>
+        <section class="card">
+          <h2>说明</h2>
+          <div class="warn">安装器不打包 Node/模型/依赖：Node 从 nodejs.org 下载，模型从 Hugging Face（失败时 hf-mirror），依赖走 npm registry。已有合规 Node 可直接使用。</div>
+          <div class="warn" style="margin-top:8px">没有 dsh 时仍可安装核心服务；不会自动采集/注入/提供工具，安装 DSH 后重新运行安装即可补桥接。</div>
+        </section>
+      </div>
+      <pre id="log">等待操作…</pre>
+    </main>
+    <script src="renderer.js"></script>
+  </body>
+</html>

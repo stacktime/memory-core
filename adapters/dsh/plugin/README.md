@@ -45,7 +45,7 @@
 ```sh
 cd memory-core/adapters/dsh/plugin
 npm pack
-dsh plugin --profile web add ./dsh-memory-core-0.3.15.tgz
+dsh plugin --profile web add ./dsh-memory-core-0.3.16.tgz
 ```
 
 也可以走 **Plugins → Add plugin** 选择包目录。
