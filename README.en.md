@@ -68,8 +68,8 @@ From the [v0.3.16 release](https://github.com/stacktime/memory-core/releases/tag
 | OS | File |
 |---|---|
 | Windows x64 | `memory-core-launcher-0.3.16-windows-x64.exe` |
-| Linux x64 | `memory-core-setup-0.3.16-linux-x86_64.AppImage` |
-| macOS arm64 | `memory-core-setup-0.3.16-macos-arm64.zip` (contains `Memory Core.app`) |
+| Linux x64 | `memory-core-setup-0.3.15-linux-x86_64.AppImage` |
+| macOS arm64 | `memory-core-setup-0.3.15-macos-arm64.zip` (contains `Memory Core.app`) |
 
 Installers are unsigned; SmartScreen/Gatekeeper may warn. On Linux, `chmod +x` the AppImage if needed and use `--appimage-extract-and-run` when FUSE is unavailable.
 
