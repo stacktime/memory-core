@@ -45,7 +45,7 @@ The launcher/installers target Windows x64, Linux x64, and macOS arm64. Source r
 
 ### How to use
 
-Windows users should download the **v0.3.16 `memory-core-launcher-*.exe`**, check/download Node inside the launcher, then click “Install / update & start”. The launcher no longer bundles Node/model/dependencies; they are fetched from official sources. Linux/macOS still use the existing installer.
+Windows users should download the **v0.3.17 `memory-core-launcher-*.exe`**, check/download Node inside the launcher, then click “Install / update & start”. The launcher no longer bundles Node/model/dependencies; they are fetched from official sources. Linux/macOS still use the existing installer.
 
 For source installs and systemd/launchd/supervisor details, see [INSTALL.md](INSTALL.md). Installer build details are in [packaging/desktop/README.md](packaging/desktop/README.md).
 
@@ -63,11 +63,11 @@ The Windows launcher detects system Node and can download 24.22.3 (recommended) 
 
 ### 1. Download the launcher/installer
 
-From the [v0.3.16 release](https://github.com/stacktime/memory-core/releases/tag/v0.3.16):
+From the [v0.3.17 release](https://github.com/stacktime/memory-core/releases/tag/v0.3.17):
 
 | OS | File |
 |---|---|
-| Windows x64 | `memory-core-launcher-0.3.16-windows-x64.exe` |
+| Windows x64 | `memory-core-launcher-0.3.17-windows-x64.exe` |
 | Linux x64 | `memory-core-setup-0.3.15-linux-x86_64.AppImage` |
 | macOS arm64 | `memory-core-setup-0.3.15-macos-arm64.zip` (contains `Memory Core.app`) |
 
@@ -112,7 +112,7 @@ Create the same `MEMORY_CORE_TOKEN` in DSH credentials (or export it before laun
 ```sh
 cd adapters/dsh/plugin
 npm pack
-dsh plugin --profile web add ./dsh-memory-core-0.3.16.tgz
+dsh plugin --profile web add ./dsh-memory-core-0.3.17.tgz
 ```
 
 Refresh DSH. For persistent service setup, see [INSTALL.md](INSTALL.md).
@@ -301,12 +301,12 @@ Person hard filters no longer depend only on the `knownPersons` seed list: `cont
 
 ## DSH plugin (install-tested)
 
-The installable Host bundle lives in [adapters/dsh/plugin](adapters/dsh/plugin), current version **0.3.16**:
+The installable Host bundle lives in [adapters/dsh/plugin](adapters/dsh/plugin), current version **0.3.17**:
 
 ```sh
 cd adapters/dsh/plugin
 npm pack
-dsh plugin --profile web add ./dsh-memory-core-0.3.16.tgz
+dsh plugin --profile web add ./dsh-memory-core-0.3.17.tgz
 ```
 
 You can also use **Plugins → Add plugin** with the package directory. After installation:
