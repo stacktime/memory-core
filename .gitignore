@@ -12,3 +12,4 @@ config/local.json
 adapters/dsh/plugin/*.tgz
 token.txt
 packaging/desktop/installer/package-lock.json
+packaging/launcher/package-lock.json
