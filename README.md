@@ -71,8 +71,8 @@ Windows 启动器会检测系统 Node；没有时可从 nodejs.org 下载 24.22.
 | 系统 | 文件 |
 |---|---|
 | Windows x64 | `memory-core-launcher-0.3.16-windows-x64.exe` |
-| Linux x64 | `memory-core-setup-0.3.16-linux-x86_64.AppImage` |
-| macOS arm64 | `memory-core-setup-0.3.16-macos-arm64.zip`（解压后得到 `Memory Core.app`） |
+| Linux x64 | `memory-core-setup-0.3.15-linux-x86_64.AppImage` |
+| macOS arm64 | `memory-core-setup-0.3.15-macos-arm64.zip`（解压后得到 `Memory Core.app`） |
 
 安装器目前未签名：Windows 可能弹 SmartScreen，macOS 可能弹 Gatekeeper，Linux 可能需要先 `chmod +x`。
 
