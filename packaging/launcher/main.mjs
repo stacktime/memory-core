@@ -16,7 +16,7 @@ const appDir = path.join(installRoot, 'app')
 const runtimeDir = path.join(installRoot, 'runtime')
 const runtimeNode = path.join(runtimeDir, isWin ? 'node.exe' : 'node')
 const runtimeNpm = path.join(runtimeDir, isWin ? 'npm.cmd' : 'bin/npm')
-const sourceVersion = '0.3.16'
+const sourceVersion = '0.3.17'
 const sourceUrl = `https://codeload.github.com/stacktime/memory-core/zip/refs/tags/v${sourceVersion}`
 const pluginUrl = `https://github.com/stacktime/memory-core/releases/download/v${sourceVersion}/dsh-memory-core-${sourceVersion}.tgz`
 const supportedNode = (version) => {
@@ -203,6 +203,40 @@ async function ensureApp(sender) {
   await download(pluginUrl, path.join(pluginDir, `dsh-memory-core-${sourceVersion}.tgz`), sender)
 }
 
+async function downloadModel(sender) {
+  const dir = path.join(appDir, 'data', 'models', 'qwen3-embedding-0.6b')
+  const files = [
+    'config.json',
+    'tokenizer.json',
+    'tokenizer_config.json',
+    'special_tokens_map.json',
+    'added_tokens.json',
+    'vocab.json',
+    'merges.txt',
+    'onnx/model_quantized.onnx',
+  ]
+  const bases = [
+    'https://hf-mirror.com/onnx-community/Qwen3-Embedding-0.6B-ONNX/resolve/main',
+    'https://huggingface.co/onnx-community/Qwen3-Embedding-0.6B-ONNX/resolve/main',
+  ]
+  for (const file of files) {
+    const target = path.join(dir, file)
+    if (fs.existsSync(target)) continue
+    let lastError = null
+    for (const base of bases) {
+      try {
+        await download(`${base}/${file}`, target, sender)
+        lastError = null
+        break
+      } catch (err) {
+        lastError = err
+        log(sender, `模型源失败，尝试下一个：${err?.message ?? err}`)
+      }
+    }
+    if (lastError) throw lastError
+  }
+}
+
 function writeConfig({ port, dbPath, token }) {
   const file = path.join(appDir, 'config', 'local.json')
   const existing = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {}
@@ -304,7 +338,7 @@ async function install(options, sender) {
   if (!installResult.ok) throw new Error(`npm install 失败（退出码 ${installResult.code}）`)
   const token = writeConfig(options)
   if (options.withModel) {
-    await run(runtimeNode, [path.join(appDir, 'packaging', 'fetch-model.mjs')], { cwd: appDir, sender })
+    await downloadModel(sender)
   }
   const dsh = dshPath()
   const args = [path.join(appDir, 'bin', 'install.mjs'), '--bundled', '--no-service', '--token', token]
