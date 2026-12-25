@@ -49,6 +49,8 @@ Windows users should download the **v0.3.17 `memory-core-launcher-*.exe`**, chec
 
 For source installs and systemd/launchd/supervisor details, see [INSTALL.md](INSTALL.md). Installer build details are in [packaging/desktop/README.md](packaging/desktop/README.md).
 
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the current architecture, release evolution, and roadmap.
+
 ## Quick start
 
 This path assumes no prior knowledge of the project. Windows uses the launcher; Linux/macOS use the installer. The manual path is only for cases where those are unavailable.
