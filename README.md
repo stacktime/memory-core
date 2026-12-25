@@ -50,6 +50,8 @@ Windows 新用户使用 **v0.3.17 Release 的 `memory-core-launcher-*.exe`**：�
 
 源码使用、常驻服务（systemd / launchd / supervisor）见 [INSTALL.md](INSTALL.md)；安装器构建细节见 [packaging/desktop/README.md](packaging/desktop/README.md)。
 
+当前架构、版本演进和后续路线图见 [ARCHITECTURE.md](ARCHITECTURE.md)。
+
 ## 快速开始
 
 下面按“从未接触过这个项目”的顺序来。Windows 用启动器；Linux/macOS 用安装器。只有启动器/安装器不可用时才看手动步骤。
