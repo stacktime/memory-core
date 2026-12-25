@@ -8,6 +8,13 @@
 
 - 暂无。
 
+## [0.3.17] - 2026-12-25
+
+### 修复
+
+- Windows 启动器的模型下载改为内置 HTTPS 拉取，Hugging Face / hf-mirror 自动兜底，不再依赖 `curl.cmd`。
+- npm/dsh 的 `.cmd` 调用统一走 `cmd.exe /d /s /c` 并正确加引号，避免 Program Files 等含空格路径报错。
+
 ## [0.3.16] - 2026-12-25
 
 ### 新增
