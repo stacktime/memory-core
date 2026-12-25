@@ -46,7 +46,15 @@ function log(message) {
 
 function run(command, commandArgs, options = {}) {
   log(`$ ${command} ${commandArgs.join(' ')}`)
-  execFileSync(command, commandArgs, { stdio: 'inherit', ...options })
+  const cmdScript = process.platform === 'win32' && /\.(cmd|bat)$/i.test(command)
+  const executable = cmdScript ? (process.env.ComSpec ?? 'cmd.exe') : command
+  const args = cmdScript
+    ? ['/d', '/s', '/c', [command, ...commandArgs].map((value) => {
+        const text = String(value)
+        return /[\s"]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text
+      }).join(' ')]
+    : commandArgs
+  execFileSync(executable, args, { stdio: 'inherit', ...options, shell: false })
 }
 
 function commandName(name) {
@@ -269,7 +277,6 @@ function installPlugin(dshBin) {
   if (!tgz) throw new Error('plugin package was not created')
   run(dshBin ?? commandName('dsh'), ['plugin', '--profile', args.profile, 'add', path.join(pluginDir, tgz)], {
     cwd: projectRoot,
-    shell: process.platform === 'win32',
   })
   log(`plugin ${tgz} installed into profile ${args.profile}`)
 }
