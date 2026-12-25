@@ -44,7 +44,7 @@ Installers target Windows x64, Linux x64, and macOS arm64. Source runs on any su
 
 ### How to use
 
-New users should download the **v0.3.13 installer** for their OS, open it, and click “Install & start”. It copies the bundled Node/dependencies/model, writes the token, installs the DSH plugin, and registers the service.
+New users should download the **v0.3.14 installer** for their OS, open it, and click “Install & start”. It copies the bundled Node/dependencies/model, writes the token, installs the DSH plugin, and registers the service.
 
 For source installs and systemd/launchd/supervisor details, see [INSTALL.md](INSTALL.md). Installer build details are in [packaging/desktop/README.md](packaging/desktop/README.md).
 
@@ -62,13 +62,13 @@ The installer bundles Node; source installs require **24.22.3+ (24 LTS) or 26.13
 
 ### 1. Download the installer
 
-From the [v0.3.13 release](https://github.com/stacktime/memory-core/releases/tag/v0.3.13):
+From the [v0.3.14 release](https://github.com/stacktime/memory-core/releases/tag/v0.3.14):
 
 | OS | File |
 |---|---|
-| Windows x64 | `memory-core-setup-0.3.13-windows-x64.exe` |
-| Linux x64 | `memory-core-setup-0.3.13-linux-x86_64.AppImage` |
-| macOS arm64 | `memory-core-setup-0.3.13-macos-arm64.zip` (contains `Memory Core.app`) |
+| Windows x64 | `memory-core-setup-0.3.14-windows-x64.exe` |
+| Linux x64 | `memory-core-setup-0.3.14-linux-x86_64.AppImage` |
+| macOS arm64 | `memory-core-setup-0.3.14-macos-arm64.zip` (contains `Memory Core.app`) |
 
 Installers are unsigned; SmartScreen/Gatekeeper may warn. On Linux, `chmod +x` the AppImage if needed and use `--appimage-extract-and-run` when FUSE is unavailable.
 
@@ -111,7 +111,7 @@ Create the same `MEMORY_CORE_TOKEN` in DSH credentials (or export it before laun
 ```sh
 cd adapters/dsh/plugin
 npm pack
-dsh plugin --profile web add ./dsh-memory-core-0.3.13.tgz
+dsh plugin --profile web add ./dsh-memory-core-0.3.14.tgz
 ```
 
 Refresh DSH. For persistent service setup, see [INSTALL.md](INSTALL.md).
@@ -300,12 +300,12 @@ Person hard filters no longer depend only on the `knownPersons` seed list: `cont
 
 ## DSH plugin (install-tested)
 
-The installable Host bundle lives in [adapters/dsh/plugin](adapters/dsh/plugin), current version **0.3.13**:
+The installable Host bundle lives in [adapters/dsh/plugin](adapters/dsh/plugin), current version **0.3.14**:
 
 ```sh
 cd adapters/dsh/plugin
 npm pack
-dsh plugin --profile web add ./dsh-memory-core-0.3.13.tgz
+dsh plugin --profile web add ./dsh-memory-core-0.3.14.tgz
 ```
 
 You can also use **Plugins → Add plugin** with the package directory. After installation:

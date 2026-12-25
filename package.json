@@ -25,7 +25,8 @@
     "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
-    "@huggingface/transformers": "^4.3.2"
+    "@huggingface/transformers": "^4.3.2",
+    "js-yaml": "^4.3.3"
   },
   "devDependencies": {
     "adm-zip": "^0.6.1",

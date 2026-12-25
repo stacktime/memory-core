@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { execFileSync, spawn } from 'node:child_process'
-import { createRequire } from 'node:module'
+import yaml from 'js-yaml'
 import { projectRoot } from '../src/config.mjs'
 
 function parseArgs(argv) {
@@ -67,22 +67,61 @@ function backup(file) {
   return target
 }
 
-function findDshRoot() {
+function findDshBinary() {
+  const explicit = process.env.DSH_BIN
+  if (explicit && fs.existsSync(explicit)) return explicit
+  const candidates = []
+  if (process.platform === 'win32') {
+    candidates.push(
+      path.join(process.env.APPDATA ?? '', 'npm', 'dsh.cmd'),
+      path.join(process.env.ProgramFiles ?? '', 'nodejs', 'dsh.cmd'),
+      path.join(process.env.LOCALAPPDATA ?? '', 'Programs', 'dsh', 'dsh.exe'),
+    )
+  } else {
+    candidates.push(
+      '/opt/homebrew/bin/dsh',
+      '/usr/local/bin/dsh',
+      path.join(home, '.local', 'bin', 'dsh'),
+      path.join(home, '.npm-global', 'bin', 'dsh'),
+    )
+  }
+  for (const candidate of candidates) {
+    if (candidate && fs.existsSync(candidate)) return candidate
+  }
   try {
     const locator = process.platform === 'win32' ? 'where' : 'which'
-    const bin = fs.realpathSync(
-      execFileSync(locator, ['dsh'], { encoding: 'utf8' }).trim().split(/\r?\n/)[0],
-    )
-    return path.resolve(path.dirname(bin), '..')
+    const bin = execFileSync(locator, ['dsh'], { encoding: 'utf8' }).trim().split(/\r?\n/)[0]
+    if (bin && fs.existsSync(bin)) return fs.realpathSync(bin)
   } catch {
+    // fall through to the directory scan
+  }
+  const roots = process.platform === 'win32'
+    ? [path.join(process.env.LOCALAPPDATA ?? '', 'Programs'), process.env.ProgramFiles ?? '']
+    : process.platform === 'darwin'
+      ? ['/Applications', path.join(home, 'Applications')]
+      : ['/opt', '/usr/local', path.join(home, '.local')]
+  const names = process.platform === 'win32' ? ['dsh.cmd', 'dsh.exe', 'dsh'] : ['dsh']
+  const visit = (dir, depth) => {
+    if (!dir || depth < 0 || !fs.existsSync(dir)) return null
+    for (const name of names) {
+      const candidate = path.join(dir, name)
+      if (fs.existsSync(candidate)) return candidate
+    }
+    if (depth === 0) return null
+    try {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        if (!entry.isDirectory()) continue
+        const found = visit(path.join(dir, entry.name), depth - 1)
+        if (found) return found
+      }
+    } catch {}
     return null
   }
-}
-
-function yamlFromDsh(root) {
-  if (!root) throw new Error('dsh is not installed or not on PATH')
-  const requireFromDsh = createRequire(path.join(root, 'package.json'))
-  return requireFromDsh('js-yaml')
+  for (const root of roots) {
+    const found = visit(root, 3)
+    if (found) return found
+  }
+  return null
 }
 
 async function health() {
@@ -136,8 +175,15 @@ function refreshBaseUrl() {
   } catch {}
 }
 
-function ensureCredential(dshRoot) {
-  const yaml = yamlFromDsh(dshRoot)
+function readLocalToken() {
+  try {
+    return JSON.parse(fs.readFileSync(localConfigPath, 'utf8')).server?.token ?? null
+  } catch {
+    return null
+  }
+}
+
+function ensureCredential() {
   let doc = { version: 1, refs: {}, records: {} }
   if (fs.existsSync(credentialsPath)) {
     const parsed = yaml.load(fs.readFileSync(credentialsPath, 'utf8'))
@@ -145,7 +191,7 @@ function ensureCredential(dshRoot) {
   }
   doc.version = 1
   doc.refs = doc.refs ?? {}
-  let token = args.token || process.env.MEMORY_CORE_TOKEN || doc.refs.MEMORY_CORE_TOKEN
+  let token = args.token || process.env.MEMORY_CORE_TOKEN || doc.refs.MEMORY_CORE_TOKEN || readLocalToken()
   if (!token || args.rotate) token = crypto.randomBytes(32).toString('hex')
   doc.refs.MEMORY_CORE_TOKEN = token
   if (!args.dryRun) {
@@ -158,6 +204,12 @@ function ensureCredential(dshRoot) {
   } else {
     log(`would store credential MEMORY_CORE_TOKEN in ${credentialsPath}`)
   }
+  return token
+}
+
+function localToken() {
+  let token = args.token || process.env.MEMORY_CORE_TOKEN || readLocalToken()
+  if (!token) token = crypto.randomBytes(32).toString('hex')
   return token
 }
 
@@ -192,7 +244,7 @@ function fetchModel() {
   ], { stdio: 'inherit' })
 }
 
-function installPlugin() {
+function installPlugin(dshBin) {
   if (!args.plugin) {
     log('skip plugin install')
     return
@@ -204,7 +256,10 @@ function installPlugin() {
     .sort((a, b) => fs.statSync(path.join(pluginDir, b)).mtimeMs - fs.statSync(path.join(pluginDir, a)).mtimeMs)
     .at(0)
   if (!tgz) throw new Error('plugin package was not created')
-  run(commandName('dsh'), ['plugin', '--profile', args.profile, 'add', path.join(pluginDir, tgz)], { cwd: projectRoot })
+  run(dshBin ?? commandName('dsh'), ['plugin', '--profile', args.profile, 'add', path.join(pluginDir, tgz)], {
+    cwd: projectRoot,
+    shell: process.platform === 'win32',
+  })
   log(`plugin ${tgz} installed into profile ${args.profile}`)
 }
 
@@ -333,8 +388,8 @@ async function main() {
   if (!supported) {
     throw new Error('Node.js 24.22.3+ or 26.13.1+ is required')
   }
-  const dshRoot = findDshRoot()
-  if (args.plugin && !dshRoot) throw new Error('dsh is not installed or not on PATH')
+  const dshBin = findDshBinary()
+  if (args.plugin && !dshBin) throw new Error('dsh is not installed; use --no-plugin for a core-only install')
   log(`project: ${projectRoot}`)
   log(`DSH_HOME: ${dshHome}`)
   if (!args.dryRun && !args.bundled) run(commandName('npm'), ['install'], { cwd: projectRoot })
@@ -350,11 +405,11 @@ async function main() {
   } else {
     log('would skip embedding model (FTS-only)')
   }
-  const token = ensureCredential(dshRoot)
+  const token = dshBin ? ensureCredential() : localToken()
   ensureLocalConfig(token)
   refreshBaseUrl()
   if (!args.dryRun) {
-    installPlugin()
+    installPlugin(dshBin)
   } else if (args.plugin) {
     log(`would install plugin into profile ${args.profile}`)
   } else {

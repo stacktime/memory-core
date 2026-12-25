@@ -13,11 +13,11 @@ window.memoryInstaller.onLog(append)
 window.memoryInstaller.info().then((info) => {
   $('version').textContent = info.version
   $('platform').textContent = `${info.platform} / ${info.arch}`
-  $('dsh').textContent = info.dsh || '未找到 dsh'
+  $('dsh').textContent = info.dsh || '未找到（可仅安装核心服务）'
   $('root').textContent = info.installRoot
   if (!info.dsh) {
-    button.disabled = true
-    append('\n没有找到 dsh。请先安装 DeepSeek Harness，把它加入 PATH，然后重新打开安装器。\n')
+    button.textContent = '仅安装核心服务'
+    append('\n没有找到 dsh。仍可安装本地记忆服务；安装 DSH 后重新运行安装器即可补装桥接。\n')
   }
 })
 
@@ -30,7 +30,9 @@ button.addEventListener('click', async () => {
   const result = await window.memoryInstaller.install()
   busy = false
   button.disabled = false
-  button.textContent = result.ok ? '安装完成' : '重试安装'
+  button.textContent = result.ok
+    ? (result.skipBridge ? '核心服务已安装' : '安装完成')
+    : '重试安装'
   if (result.ok) button.classList.add('ok')
   else {
     button.classList.add('bad')

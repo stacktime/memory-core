@@ -45,7 +45,7 @@ DSH ──插件桥接──▶ http://127.0.0.1:7801 ──▶ memory-core
 
 ### 怎么用
 
-推荐新用户直接使用 **v0.3.13 Release 的安装器**：下载对应系统文件，双击，点“安装并启动”。安装器会自动复制内置 Node/依赖/模型、写入令牌、安装 DSH 插件并注册常驻服务。
+推荐新用户直接使用 **v0.3.14 Release 的安装器**：下载对应系统文件，双击，点“安装并启动”。安装器会自动复制内置 Node/依赖/模型、写入令牌、安装 DSH 插件并注册常驻服务。
 
 源码使用、常驻服务（systemd / launchd / supervisor）见 [INSTALL.md](INSTALL.md)；安装器构建细节见 [packaging/desktop/README.md](packaging/desktop/README.md)。
 
@@ -65,13 +65,13 @@ dsh --version
 
 ### 1. 下载安装器
 
-打开最新的 [v0.3.13 Release](https://github.com/stacktime/memory-core/releases/tag/v0.3.13)，按系统下载：
+打开最新的 [v0.3.14 Release](https://github.com/stacktime/memory-core/releases/tag/v0.3.14)，按系统下载：
 
 | 系统 | 文件 |
 |---|---|
-| Windows x64 | `memory-core-setup-0.3.13-windows-x64.exe` |
-| Linux x64 | `memory-core-setup-0.3.13-linux-x86_64.AppImage` |
-| macOS arm64 | `memory-core-setup-0.3.13-macos-arm64.zip`（解压后得到 `Memory Core.app`） |
+| Windows x64 | `memory-core-setup-0.3.14-windows-x64.exe` |
+| Linux x64 | `memory-core-setup-0.3.14-linux-x86_64.AppImage` |
+| macOS arm64 | `memory-core-setup-0.3.14-macos-arm64.zip`（解压后得到 `Memory Core.app`） |
 
 安装器目前未签名：Windows 可能弹 SmartScreen，macOS 可能弹 Gatekeeper，Linux 可能需要先 `chmod +x`。
 
@@ -166,7 +166,7 @@ npm start
 ```sh
 cd adapters/dsh/plugin
 npm pack
-dsh plugin --profile web add ./dsh-memory-core-0.3.13.tgz
+dsh plugin --profile web add ./dsh-memory-core-0.3.14.tgz
 ```
 
 刷新 DSH 页面，回到 **设置 → Memory Core**。
@@ -372,12 +372,12 @@ needsRebuild: 0
 
 ## DSH 插件（已实测安装）
 
-可安装的 Host bundle 在 [adapters/dsh/plugin](adapters/dsh/plugin)，当前版本 **0.3.13**：
+可安装的 Host bundle 在 [adapters/dsh/plugin](adapters/dsh/plugin)，当前版本 **0.3.14**：
 
 ```sh
 cd adapters/dsh/plugin
 npm pack
-dsh plugin --profile web add ./dsh-memory-core-0.3.13.tgz
+dsh plugin --profile web add ./dsh-memory-core-0.3.14.tgz
 ```
 
 也可以走 **Plugins → Add plugin** 选目录。安装后：

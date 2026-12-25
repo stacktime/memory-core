@@ -8,6 +8,14 @@
 
 - 暂无。
 
+## [0.3.14] - 2026-12-25
+
+### 修复
+
+- 安装器会自动扫描 DSH 的常见位置：PATH、npm 全局目录、Homebrew、`/Applications`、Windows `Program Files` 等；Windows 的 `dsh.cmd` 调用也做了兼容。
+- 找不到 DSH 时不再阻止安装：可以只安装核心记忆服务，跳过桥接，并在界面说明“不会自动采集/注入/提供工具”的影响；之后安装 DSH 再重跑安装器即可补装。
+- 核心-only 安装会复用本地 token 或生成 token，写入 `config/local.json`，不要求 DSH 凭据存在。
+
 ## [0.3.13] - 2026-12-24
 
 ### 新增

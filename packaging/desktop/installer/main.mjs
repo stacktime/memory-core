@@ -32,15 +32,57 @@ function extraPath() {
 }
 
 function whichDsh() {
+  const explicit = process.env.DSH_BIN
+  if (explicit && fs.existsSync(explicit)) return explicit
+  const candidates = isWin
+    ? [
+        path.join(process.env.APPDATA ?? '', 'npm', 'dsh.cmd'),
+        path.join(process.env.ProgramFiles ?? '', 'nodejs', 'dsh.cmd'),
+        path.join(process.env.LOCALAPPDATA ?? '', 'Programs', 'dsh', 'dsh.exe'),
+      ]
+    : [
+        '/opt/homebrew/bin/dsh',
+        '/usr/local/bin/dsh',
+        path.join(os.homedir(), '.local', 'bin', 'dsh'),
+        path.join(os.homedir(), '.npm-global', 'bin', 'dsh'),
+      ]
+  for (const candidate of candidates) if (candidate && fs.existsSync(candidate)) return candidate
   const env = { ...process.env, PATH: extraPath() }
   const locator = isWin ? 'where' : 'which'
   try {
     const out = spawnSync(locator, ['dsh'], { env, encoding: 'utf8' })
-    if (out.status !== 0) return null
-    return String(out.stdout).trim().split(/\r?\n/)[0] || null
-  } catch {
+    if (out.status === 0) {
+      const found = String(out.stdout).trim().split(/\r?\n/)[0]
+      if (found) return fs.realpathSync(found)
+    }
+  } catch {}
+  const roots = isWin
+    ? [path.join(process.env.LOCALAPPDATA ?? '', 'Programs'), process.env.ProgramFiles ?? '']
+    : isMac
+      ? ['/Applications', path.join(os.homedir(), 'Applications')]
+      : ['/opt', '/usr/local', path.join(os.homedir(), '.local')]
+  const names = isWin ? ['dsh.cmd', 'dsh.exe', 'dsh'] : ['dsh']
+  const visit = (dir, depth) => {
+    if (!dir || depth < 0 || !fs.existsSync(dir)) return null
+    for (const name of names) {
+      const candidate = path.join(dir, name)
+      if (fs.existsSync(candidate)) return candidate
+    }
+    if (depth === 0) return null
+    try {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        if (!entry.isDirectory()) continue
+        const found = visit(path.join(dir, entry.name), depth - 1)
+        if (found) return found
+      }
+    } catch {}
     return null
   }
+  for (const root of roots) {
+    const found = visit(root, 3)
+    if (found) return found
+  }
+  return null
 }
 
 function createWindow() {
@@ -76,16 +118,19 @@ function copyPayload(target, sender) {
   }
 }
 
-function runInstaller(target, sender) {
+function runInstaller(target, sender, { dsh, skipBridge }) {
   const nodeBin = path.join(target, 'runtime', isWin ? 'node.exe' : 'node')
   const script = path.join(target, 'app', 'bin', 'install.mjs')
   const env = {
     ...process.env,
     PATH: extraPath(),
     DSH_HOME: process.env.DSH_HOME || path.join(os.homedir(), '.dsh'),
+    DSH_BIN: dsh || '',
   }
   sender.send('installer:log', `运行安装器：${script}\n`)
-  const child = spawn(nodeBin, [script, '--bundled'], {
+  const args = [script, '--bundled']
+  if (skipBridge) args.push('--no-plugin')
+  const child = spawn(nodeBin, args, {
     cwd: path.join(target, 'app'),
     env,
     windowsHide: true,
@@ -110,12 +155,21 @@ ipcMain.handle('installer:start', async (event) => {
   const sender = event.sender
   try {
     const dsh = whichDsh()
-    if (!dsh) return { ok: false, error: '没有找到 dsh 命令。请先安装 DeepSeek Harness，或把它加入 PATH。' }
+    const skipBridge = !dsh
+    if (skipBridge) {
+      sender.send('installer:log', '没有找到 dsh，本次只安装核心记忆服务；不会自动采集/注入或安装工具。\n')
+    }
     const target = installRoot()
     copyPayload(target, sender)
-    const result = await runInstaller(target, sender)
+    const result = await runInstaller(target, sender, { dsh, skipBridge })
     if (result.ok) {
-      sender.send('installer:log', '\n安装完成。刷新 DSH 设置页即可看到 Memory Core。\n')
+      sender.send(
+        'installer:log',
+        skipBridge
+          ? '\n核心服务安装完成。安装 DSH 后重新运行安装器即可补装桥接。\n'
+          : '\n安装完成。刷新 DSH 设置页即可看到 Memory Core。\n',
+      )
+      result.skipBridge = skipBridge
     } else {
       sender.send('installer:log', `\n安装失败（退出码 ${result.code ?? '-'}）。\n`)
     }
