@@ -59,7 +59,8 @@ function run(command, commandArgs, options = {}) {
 
 function commandName(name) {
   if (process.platform !== 'win32') return name
-  if (name === 'npm' || name === 'dsh' || name === 'curl') return `${name}.cmd`
+  if (name === 'npm' || name === 'dsh') return `${name}.cmd`
+  if (name === 'curl') return 'curl.exe'
   return name
 }
 
