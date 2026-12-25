@@ -1,0 +1,51 @@
+{
+  "name": "memory-core-launcher",
+  "version": "0.3.16",
+  "private": true,
+  "type": "module",
+  "description": "Memory Core environment launcher for Windows",
+  "homepage": "https://github.com/stacktime/memory-core",
+  "author": {
+    "name": "stacktime",
+    "email": "stacktime@users.noreply.github.com"
+  },
+  "main": "main.mjs",
+  "scripts": {
+    "postinstall": "node node_modules/electron/install.js",
+    "dist:win": "electron-builder --win --x64 --publish never"
+  },
+  "dependencies": {
+    "adm-zip": "^0.6.1"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.stacktime.memorycore.launcher",
+    "productName": "Memory Core Launcher",
+    "asar": true,
+    "npmRebuild": false,
+    "files": [
+      "main.mjs",
+      "preload.cjs",
+      "renderer.js",
+      "index.html",
+      "package.json"
+    ],
+    "directories": {
+      "output": "../../dist/launcher"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "memory-core-launcher-${version}-windows-${arch}.${ext}"
+    }
+  }
+}
