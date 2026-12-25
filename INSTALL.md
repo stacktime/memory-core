@@ -91,10 +91,12 @@ curl -s http://127.0.0.1:7801/v1/health
 
 ## 桌面安装包
 
-桌面端现在是 Electron 安装向导，直接双击可执行安装器：
+桌面端产物：
 
-- Windows：`memory-core-setup-<version>-windows-x64.exe`
+- Windows：`memory-core-launcher-<version>-windows-x64.exe`（轻量启动器，按需下载 Node/模型/依赖）
 - macOS：`memory-core-setup-<version>-macos-arm64.zip`（解压后双击 `Memory Core.app`）
 - Linux：`memory-core-setup-<version>-linux-x86_64.AppImage`
 
-打开后点“安装并启动”，安装器会复制内置 Node/依赖/模型、写入 token、安装 DSH 插件并注册常驻服务，不需要用户跑脚本。DSH 仍需用户自备；未签名版本可能触发 SmartScreen/Gatekeeper 提示。
+Windows 启动器打开后先检查环境，可选下载 Node 24.22.3/26.13.1、Qwen3 模型；再安装/更新服务、保存端口/DB/token、开关自启动、卸载服务。它不再内置 Node/模型/依赖。
+
+Linux/macOS 安装器仍会复制内置运行时和模型，打开后点“安装并启动”。DSH 仍需用户自备；未签名版本可能触发 SmartScreen/Gatekeeper 提示。

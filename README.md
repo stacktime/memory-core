@@ -28,7 +28,8 @@ DSH ──插件桥接──▶ http://127.0.0.1:7801 ──▶ memory-core
 |---|---|
 | `memory-core` 服务 | 本地 HTTP 服务，默认 `127.0.0.1:7801`；拥有 SQLite、向量、摘要和备份 |
 | DSH 插件 `dsh-memory-core` | DSH 的采集/注入/工具/设置页桥接；停用插件不会删除记忆 |
-| Electron 安装器 | 双击安装服务、模型和插件，并注册常驻服务 |
+| Windows 启动器 | portable `.exe`，按需下载 Node/模型/依赖，管理服务与自启动 |
+| Linux/macOS 安装器 | 现有 Electron 安装器；后续迁移到同一启动器思路 |
 
 ### 依赖
 
@@ -41,17 +42,17 @@ DSH ──插件桥接──▶ http://127.0.0.1:7801 ──▶ memory-core
 | 磁盘 | 含模型和依赖约 1.3GB；不含模型约 700MB |
 | 网络 | 首次安装 npm 依赖和下载模型时需要 |
 
-安装器支持 Windows x64、Linux x64、macOS arm64。Linux 也可直接从源码运行。
+启动器/安装器支持 Windows x64、Linux x64、macOS arm64。Linux 也可直接从源码运行。
 
 ### 怎么用
 
-推荐新用户直接使用 **v0.3.15 Release 的安装器**：下载对应系统文件，双击，点“安装并启动”。安装器会自动复制内置 Node/依赖/模型、写入令牌、安装 DSH 插件并注册常驻服务。
+Windows 新用户使用 **v0.3.16 Release 的 `memory-core-launcher-*.exe`**：双击启动器，先检查/下载 Node，再点“安装/更新并启动”。启动器不再内置 Node/模型/依赖，按需从官方源下载；Linux/macOS 仍使用现有安装器。
 
 源码使用、常驻服务（systemd / launchd / supervisor）见 [INSTALL.md](INSTALL.md)；安装器构建细节见 [packaging/desktop/README.md](packaging/desktop/README.md)。
 
 ## 快速开始
 
-下面按“从未接触过这个项目”的顺序来。推荐先用安装器；只有安装器不可用时才看手动步骤。
+下面按“从未接触过这个项目”的顺序来。Windows 用启动器；Linux/macOS 用安装器。只有启动器/安装器不可用时才看手动步骤。
 
 ### 0. 准备 DSH
 
@@ -61,39 +62,39 @@ DSH ──插件桥接──▶ http://127.0.0.1:7801 ──▶ memory-core
 dsh --version
 ```
 
-安装器内置 Node，所以用安装器时不需要另外装 Node。手动从源码运行才需要 **Node 24.22.3+（24 LTS 线）或 26.13.1+（26 LTS 线）**。
+Windows 启动器会检测系统 Node；没有时可从 nodejs.org 下载 24.22.3（推荐）或 26.13.1。手动从源码运行需要 **Node 24.22.3+（24 LTS 线）或 26.13.1+（26 LTS 线）**。
 
-### 1. 下载安装器
+### 1. 下载启动器/安装器
 
-打开最新的 [v0.3.15 Release](https://github.com/stacktime/memory-core/releases/tag/v0.3.15)，按系统下载：
+打开最新的 [v0.3.16 Release](https://github.com/stacktime/memory-core/releases/tag/v0.3.16)，按系统下载：
 
 | 系统 | 文件 |
 |---|---|
-| Windows x64 | `memory-core-setup-0.3.15-windows-x64.exe` |
-| Linux x64 | `memory-core-setup-0.3.15-linux-x86_64.AppImage` |
-| macOS arm64 | `memory-core-setup-0.3.15-macos-arm64.zip`（解压后得到 `Memory Core.app`） |
+| Windows x64 | `memory-core-launcher-0.3.16-windows-x64.exe` |
+| Linux x64 | `memory-core-setup-0.3.16-linux-x86_64.AppImage` |
+| macOS arm64 | `memory-core-setup-0.3.16-macos-arm64.zip`（解压后得到 `Memory Core.app`） |
 
 安装器目前未签名：Windows 可能弹 SmartScreen，macOS 可能弹 Gatekeeper，Linux 可能需要先 `chmod +x`。
 
-### 2. 打开安装器
+### 2. 打开启动器/安装器
 
-- **Windows**：双击 `.exe`；
+- **Windows**：双击 `memory-core-launcher-*.exe`；在启动器里先“检查环境”，缺 Node 就点“下载/切换 Node”，再安装；
 - **Linux**：给 AppImage 可执行权限后双击；如果系统缺 FUSE，可用 `./memory-core-setup-*.AppImage --appimage-extract-and-run`；
 - **macOS**：解压 zip，双击 `Memory Core.app`；若被拦截，右键 → 打开。
 
-安装器会先检查 `dsh`。找不到时按提示把 DSH 加入 PATH，或先在终端确认 `which dsh` / `where dsh`。
+Windows 启动器会自动扫描 `dsh`，失败时可手动选择 `dsh.exe`/`dsh.cmd`；也可先只安装核心服务。Linux/macOS 安装器会检查 PATH。
 
-### 3. 点击“安装并启动”
+### 3. 点击安装并启动
 
-安装器会自动：
+Windows 启动器会：
 
-1. 把内置 Node、依赖、Qwen3 模型和插件复制到当前用户目录；
-2. 写入或复用 `MEMORY_CORE_TOKEN`（DSH 凭据 + core 配置）；
-3. 安装 DSH 插件；
-4. 注册常驻服务（Windows 登录启动项 / macOS LaunchAgent / Linux systemd user 或 supervisor）；
-5. 启动 core 并等待健康检查。
+1. 从 nodejs.org 下载 Node（或使用合规的系统 Node）；
+2. 从 GitHub 下载 core 源码，从 npm registry 安装依赖；
+3. 可选下载 Qwen3 模型（601MB）；跳过则 FTS；
+4. 写入/复用 `MEMORY_CORE_TOKEN`，安装 DSH 插件；
+5. 启动 core，检查 `/v1/health`；自启动由启动器开关控制。
 
-复制模型需要一点时间，界面日志会持续输出。
+Linux/macOS 安装器仍会自动复制内置 Node/依赖/模型并注册服务。
 
 ### 4. 验证服务
 
@@ -133,7 +134,7 @@ curl -s http://127.0.0.1:7801/v1/health
 
 ---
 
-### 安装器不可用时：源码手动启动
+### 启动器/安装器不可用时：源码手动启动
 
 #### 1. 安装依赖
 
@@ -166,7 +167,7 @@ npm start
 ```sh
 cd adapters/dsh/plugin
 npm pack
-dsh plugin --profile web add ./dsh-memory-core-0.3.15.tgz
+dsh plugin --profile web add ./dsh-memory-core-0.3.16.tgz
 ```
 
 刷新 DSH 页面，回到 **设置 → Memory Core**。
@@ -372,12 +373,12 @@ needsRebuild: 0
 
 ## DSH 插件（已实测安装）
 
-可安装的 Host bundle 在 [adapters/dsh/plugin](adapters/dsh/plugin)，当前版本 **0.3.15**：
+可安装的 Host bundle 在 [adapters/dsh/plugin](adapters/dsh/plugin)，当前版本 **0.3.16**：
 
 ```sh
 cd adapters/dsh/plugin
 npm pack
-dsh plugin --profile web add ./dsh-memory-core-0.3.15.tgz
+dsh plugin --profile web add ./dsh-memory-core-0.3.16.tgz
 ```
 
 也可以走 **Plugins → Add plugin** 选目录。安装后：
