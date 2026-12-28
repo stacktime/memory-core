@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld('memoryLauncher', {
   info: () => ipcRenderer.invoke('launcher:info'),
   check: () => ipcRenderer.invoke('launcher:check'),
   installNode: (version) => ipcRenderer.invoke('launcher:node', version),
+  downloadModel: () => ipcRenderer.invoke('launcher:model'),
   chooseDsh: () => ipcRenderer.invoke('launcher:choose-dsh'),
   install: (options) => ipcRenderer.invoke('launcher:install', options),
   uninstall: (removeData) => ipcRenderer.invoke('launcher:uninstall', removeData),
