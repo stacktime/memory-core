@@ -14,9 +14,15 @@ const isWin = process.platform === 'win32'
 const installRoot = path.join(process.env.LOCALAPPDATA ?? path.join(os.homedir(), 'AppData', 'Local'), 'MemoryCore')
 const appDir = path.join(installRoot, 'app')
 const runtimeDir = path.join(installRoot, 'runtime')
+const modelDir = path.join(installRoot, 'models', 'qwen3-embedding-0.6b')
 const runtimeNode = path.join(runtimeDir, isWin ? 'node.exe' : 'node')
 const runtimeNpm = path.join(runtimeDir, isWin ? 'npm.cmd' : 'bin/npm')
-const serviceVersion = '0.3.18'
+const sourceVersion = '0.3.19'
+const sourceUrls = [
+  `https://codeload.github.com/stacktime/memory-core/zip/refs/tags/v${sourceVersion}`,
+  `https://github.com/stacktime/memory-core/archive/refs/tags/v${sourceVersion}.zip`,
+]
+const pluginUrl = `https://github.com/stacktime/memory-core/releases/download/v${sourceVersion}/dsh-memory-core-${sourceVersion}.tgz`
 const supportedNode = (version) => {
   const [maj, min, patch] = String(version).replace(/^v/, '').split('.').map(Number)
   return (maj === 24 && (min > 22 || (min === 22 && patch >= 3)))
@@ -190,37 +196,62 @@ async function installNodeVersion(version, sender) {
 }
 
 async function ensureApp(sender) {
-  const serviceRoot = app.isPackaged
-    ? path.join(process.resourcesPath, 'service')
-    : path.join(__dirname, 'service')
   const marker = path.join(appDir, '.service-version')
   if (fs.existsSync(path.join(appDir, 'bin', 'install.mjs')) && fs.existsSync(marker)
-    && fs.readFileSync(marker, 'utf8').trim() === serviceVersion) return
-  if (!fs.existsSync(path.join(serviceRoot, 'bin', 'install.mjs'))) {
-    throw new Error('启动器内缺少 core 源码，请重新下载完整启动器')
+    && fs.readFileSync(marker, 'utf8').trim() === sourceVersion) return
+  const preserve = path.join(installRoot, '.preserve')
+  fs.rmSync(preserve, { recursive: true, force: true })
+  if (fs.existsSync(path.join(appDir, 'data'))) {
+    fs.mkdirSync(path.dirname(path.join(preserve, 'data')), { recursive: true })
+    fs.cpSync(path.join(appDir, 'data'), path.join(preserve, 'data'), { recursive: true })
   }
+  if (fs.existsSync(path.join(appDir, 'config', 'local.json'))) {
+    fs.mkdirSync(preserve, { recursive: true })
+    fs.cpSync(path.join(appDir, 'config', 'local.json'), path.join(preserve, 'local.json'))
+  }
+  const temp = path.join(installRoot, '.service.zip')
+  let lastError = null
+  for (const url of sourceUrls) {
+    try {
+      await download(url, temp, sender)
+      lastError = null
+      break
+    } catch (err) {
+      lastError = err
+      log(sender, `GitHub 源码源失败，尝试下一个：${err?.message ?? err}`)
+    }
+  }
+  if (lastError) throw lastError
+  const zip = new AdmZip(temp)
+  const tempDir = path.join(installRoot, '.service-extract')
+  fs.rmSync(tempDir, { recursive: true, force: true })
+  zip.extractAllTo(tempDir, true)
+  const root = fs.readdirSync(tempDir, { withFileTypes: true }).find((entry) => entry.isDirectory())
+  if (!root) throw new Error('服务源码结构异常')
+  const source = path.join(tempDir, root.name)
   fs.rmSync(appDir, { recursive: true, force: true })
   fs.mkdirSync(appDir, { recursive: true })
   for (const item of ['bin', 'src', 'config', 'adapters', 'package.json', 'package-lock.json', '.npmrc', 'packaging']) {
-    if (!fs.existsSync(path.join(serviceRoot, item))) continue
-    fs.cpSync(path.join(serviceRoot, item), path.join(appDir, item), { recursive: true })
+    if (!fs.existsSync(path.join(source, item))) continue
+    fs.cpSync(path.join(source, item), path.join(appDir, item), { recursive: true })
   }
-  fs.writeFileSync(marker, `${serviceVersion}\n`)
-  log(sender, '已从启动器复制 core 源码和插件源码，无需访问 GitHub')
-}
-
-async function packPlugin(npm, sender) {
+  fs.writeFileSync(marker, `${sourceVersion}\n`)
+  if (fs.existsSync(path.join(preserve, 'data'))) {
+    fs.cpSync(path.join(preserve, 'data'), path.join(appDir, 'data'), { recursive: true })
+  }
+  if (fs.existsSync(path.join(preserve, 'local.json'))) {
+    fs.mkdirSync(path.join(appDir, 'config'), { recursive: true })
+    fs.cpSync(path.join(preserve, 'local.json'), path.join(appDir, 'config', 'local.json'))
+  }
+  fs.rmSync(preserve, { recursive: true, force: true })
+  fs.rmSync(temp, { force: true })
+  fs.rmSync(tempDir, { recursive: true, force: true })
   const pluginDir = path.join(appDir, 'adapters', 'dsh', 'plugin')
-  const existing = fs.existsSync(pluginDir)
-    ? fs.readdirSync(pluginDir).find((name) => name.endsWith('.tgz'))
-    : null
-  if (existing) return
-  const result = await run(npm, ['pack'], { cwd: pluginDir, sender })
-  if (!result.ok) throw new Error('插件打包失败')
+  fs.mkdirSync(pluginDir, { recursive: true })
+  await download(pluginUrl, path.join(pluginDir, `dsh-memory-core-${sourceVersion}.tgz`), sender)
 }
 
 async function downloadModel(sender) {
-  const dir = path.join(appDir, 'data', 'models', 'qwen3-embedding-0.6b')
   const files = [
     'config.json',
     'tokenizer.json',
@@ -236,7 +267,7 @@ async function downloadModel(sender) {
     'https://huggingface.co/onnx-community/Qwen3-Embedding-0.6B-ONNX/resolve/main',
   ]
   for (const file of files) {
-    const target = path.join(dir, file)
+    const target = path.join(modelDir, file)
     if (fs.existsSync(target)) continue
     let lastError = null
     for (const base of bases) {
@@ -264,6 +295,10 @@ function writeConfig({ port, dbPath, token }) {
       host: '127.0.0.1',
       port: Number(port) || 7801,
       token: resolvedToken,
+    },
+    embedding: {
+      ...(existing.embedding ?? {}),
+      localModelPath: modelDir,
     },
     ...(dbPath ? { db: { ...(existing.db ?? {}), path: dbPath } } : {}),
   }
@@ -338,7 +373,8 @@ function info() {
     dsh: dshPath(),
     installed: fs.existsSync(path.join(appDir, 'bin', 'install.mjs')),
     healthy: false,
-    model: fs.existsSync(path.join(appDir, 'data', 'models', 'qwen3-embedding-0.6b', 'onnx', 'model_quantized.onnx')),
+    model: fs.existsSync(path.join(modelDir, 'onnx', 'model_quantized.onnx')),
+    modelPath: modelDir,
     autostart: fs.existsSync(autostartFile()),
     port,
     dbPath: (() => { try { return JSON.parse(fs.readFileSync(path.join(appDir, 'config', 'local.json'), 'utf8')).db?.path ?? '' } catch { return '' } })(),
@@ -361,11 +397,7 @@ async function install(options, sender) {
   }
   if (!installResult?.ok) throw new Error(`npm install 失败（退出码 ${installResult?.code ?? '-'}）`)
   const token = writeConfig(options)
-  if (options.withModel) {
-    await downloadModel(sender)
-  }
   const dsh = dshPath()
-  if (dsh) await packPlugin(npm, sender)
   const args = [path.join(appDir, 'bin', 'install.mjs'), '--bundled', '--no-service', '--token', token]
   if (!dsh) args.push('--no-plugin')
   const env = { DSH_BIN: dsh || '', DSH_HOME: process.env.DSH_HOME || path.join(os.homedir(), '.dsh') }
@@ -386,6 +418,22 @@ ipcMain.handle('launcher:info', async () => {
 ipcMain.handle('launcher:node', async (event, version) => {
   await installNodeVersion(version, event.sender)
   return { ok: true }
+})
+
+ipcMain.handle('launcher:model', async (event) => {
+  try {
+    await downloadModel(event.sender)
+    const current = info()
+    if (current.installed) {
+      stopService()
+      startService()
+      if (!(await waitHealthy(current.port))) throw new Error('模型下载完成，但服务重启后健康检查失败')
+    }
+    return { ok: true }
+  } catch (err) {
+    log(event.sender, `模型失败：${String(err?.message ?? err)}`)
+    return { ok: false, error: String(err?.message ?? err) }
+  }
 })
 
 ipcMain.handle('launcher:choose-dsh', async () => {
