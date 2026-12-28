@@ -73,7 +73,7 @@
         </section>
         <section class="card">
           <h2>说明</h2>
-          <div class="warn">安装器不打包 Node/模型/依赖：Node 从 nodejs.org 下载，模型从 Hugging Face（失败时 hf-mirror），依赖走 npm registry。已有合规 Node 可直接使用。</div>
+          <div class="warn">core 源码和插件已随启动器打包（约 1MB），安装时不再访问 GitHub。Node 从 nodejs.org（失败时 npmmirror）下载，依赖走 npm registry（失败时 npmmirror），模型从 Hugging Face（失败时 hf-mirror）。已有合规 Node 可直接使用。</div>
           <div class="warn" style="margin-top:8px">没有 dsh 时仍可安装核心服务；不会自动采集/注入/提供工具，安装 DSH 后重新运行安装即可补桥接。</div>
         </section>
       </div>
