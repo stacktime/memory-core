@@ -9,7 +9,7 @@
 ## 功能
 
 - 检查 Node/npm/dsh/模型/服务状态；Node 可从 nodejs.org 下载 24.22.3（推荐）或 26.13.1；
-- 从 GitHub tag 下载 core 源码，从 npm registry 安装依赖，不内置 `node_modules`；
+- core 源码和插件源码随启动器打包（约 1MB），安装时不再访问 GitHub；只从 npm registry 安装依赖；
 - Qwen3-Embedding-0.6B 模型可选下载（601MB），跳过则 FTS-only；
 - DSH 自动扫描 + 手动选择 `dsh`；
 - 安装/更新、卸载（保留数据）、端口/数据库/token 配置并检查；
@@ -18,11 +18,10 @@
 
 ## 依赖来源
 
-- Node：`https://nodejs.org/dist/`
-- core 源码：GitHub tag archive
-- 插件：GitHub Release 的 `dsh-memory-core-<version>.tgz`
+- Node：`https://nodejs.org/dist/`，失败时 `npmmirror`
+- core/插件源码：随启动器打包
 - 模型：Hugging Face / hf-mirror
-- JS 依赖：npm registry
+- JS 依赖：`registry.npmjs.org`，失败时 `registry.npmmirror.com`
 
 ## 边界
 
