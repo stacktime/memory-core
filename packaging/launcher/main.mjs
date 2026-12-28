@@ -16,9 +16,7 @@ const appDir = path.join(installRoot, 'app')
 const runtimeDir = path.join(installRoot, 'runtime')
 const runtimeNode = path.join(runtimeDir, isWin ? 'node.exe' : 'node')
 const runtimeNpm = path.join(runtimeDir, isWin ? 'npm.cmd' : 'bin/npm')
-const sourceVersion = '0.3.17'
-const sourceUrl = `https://codeload.github.com/stacktime/memory-core/zip/refs/tags/v${sourceVersion}`
-const pluginUrl = `https://github.com/stacktime/memory-core/releases/download/v${sourceVersion}/dsh-memory-core-${sourceVersion}.tgz`
+const serviceVersion = '0.3.18'
 const supportedNode = (version) => {
   const [maj, min, patch] = String(version).replace(/^v/, '').split('.').map(Number)
   return (maj === 24 && (min > 22 || (min === 22 && patch >= 3)))
@@ -162,7 +160,22 @@ async function ensureNode(sender) {
 
 async function installNodeVersion(version, sender) {
   const temp = path.join(installRoot, '.node-download.zip')
-  await download(`https://nodejs.org/dist/v${version}/node-v${version}-win-x64.zip`, temp, sender)
+  const bases = [
+    `https://nodejs.org/dist/v${version}`,
+    `https://npmmirror.com/mirrors/node/v${version}`,
+  ]
+  let lastError = null
+  for (const base of bases) {
+    try {
+      await download(`${base}/node-v${version}-win-x64.zip`, temp, sender)
+      lastError = null
+      break
+    } catch (err) {
+      lastError = err
+      log(sender, `Node 源失败，尝试镜像：${err?.message ?? err}`)
+    }
+  }
+  if (lastError) throw lastError
   const zip = new AdmZip(temp)
   const tempDir = path.join(installRoot, '.node-extract')
   fs.rmSync(tempDir, { recursive: true, force: true })
@@ -177,30 +190,33 @@ async function installNodeVersion(version, sender) {
 }
 
 async function ensureApp(sender) {
+  const serviceRoot = app.isPackaged
+    ? path.join(process.resourcesPath, 'service')
+    : path.join(__dirname, 'service')
   const marker = path.join(appDir, '.service-version')
   if (fs.existsSync(path.join(appDir, 'bin', 'install.mjs')) && fs.existsSync(marker)
-    && fs.readFileSync(marker, 'utf8').trim() === sourceVersion) return
-  const temp = path.join(installRoot, '.service.zip')
-  await download(sourceUrl, temp, sender)
-  const zip = new AdmZip(temp)
-  const tempDir = path.join(installRoot, '.service-extract')
-  fs.rmSync(tempDir, { recursive: true, force: true })
-  zip.extractAllTo(tempDir, true)
-  const root = fs.readdirSync(tempDir, { withFileTypes: true }).find((entry) => entry.isDirectory())
-  if (!root) throw new Error('服务源码结构异常')
-  const source = path.join(tempDir, root.name)
+    && fs.readFileSync(marker, 'utf8').trim() === serviceVersion) return
+  if (!fs.existsSync(path.join(serviceRoot, 'bin', 'install.mjs'))) {
+    throw new Error('启动器内缺少 core 源码，请重新下载完整启动器')
+  }
   fs.rmSync(appDir, { recursive: true, force: true })
   fs.mkdirSync(appDir, { recursive: true })
   for (const item of ['bin', 'src', 'config', 'adapters', 'package.json', 'package-lock.json', '.npmrc', 'packaging']) {
-    if (!fs.existsSync(path.join(source, item))) continue
-    fs.cpSync(path.join(source, item), path.join(appDir, item), { recursive: true })
+    if (!fs.existsSync(path.join(serviceRoot, item))) continue
+    fs.cpSync(path.join(serviceRoot, item), path.join(appDir, item), { recursive: true })
   }
-  fs.writeFileSync(marker, `${sourceVersion}\n`)
-  fs.rmSync(temp, { force: true })
-  fs.rmSync(tempDir, { recursive: true, force: true })
+  fs.writeFileSync(marker, `${serviceVersion}\n`)
+  log(sender, '已从启动器复制 core 源码和插件源码，无需访问 GitHub')
+}
+
+async function packPlugin(npm, sender) {
   const pluginDir = path.join(appDir, 'adapters', 'dsh', 'plugin')
-  fs.mkdirSync(pluginDir, { recursive: true })
-  await download(pluginUrl, path.join(pluginDir, `dsh-memory-core-${sourceVersion}.tgz`), sender)
+  const existing = fs.existsSync(pluginDir)
+    ? fs.readdirSync(pluginDir).find((name) => name.endsWith('.tgz'))
+    : null
+  if (existing) return
+  const result = await run(npm, ['pack'], { cwd: pluginDir, sender })
+  if (!result.ok) throw new Error('插件打包失败')
 }
 
 async function downloadModel(sender) {
@@ -334,13 +350,22 @@ async function install(options, sender) {
   await ensureApp(sender)
   const npm = npmPath()
   if (!npm) throw new Error('npm 不可用，请先下载 Node')
-  const installResult = await run(npm, ['install', '--omit=dev', '--no-audit', '--no-fund'], { cwd: appDir, sender })
-  if (!installResult.ok) throw new Error(`npm install 失败（退出码 ${installResult.code}）`)
+  let installResult = null
+  for (const registry of ['https://registry.npmjs.org', 'https://registry.npmmirror.com']) {
+    installResult = await run(npm, ['install', '--omit=dev', '--no-audit', '--no-fund', '--registry', registry], {
+      cwd: appDir,
+      sender,
+    })
+    if (installResult.ok) break
+    log(sender, `npm 源失败，尝试下一个：${registry}`)
+  }
+  if (!installResult?.ok) throw new Error(`npm install 失败（退出码 ${installResult?.code ?? '-'}）`)
   const token = writeConfig(options)
   if (options.withModel) {
     await downloadModel(sender)
   }
   const dsh = dshPath()
+  if (dsh) await packPlugin(npm, sender)
   const args = [path.join(appDir, 'bin', 'install.mjs'), '--bundled', '--no-service', '--token', token]
   if (!dsh) args.push('--no-plugin')
   const env = { DSH_BIN: dsh || '', DSH_HOME: process.env.DSH_HOME || path.join(os.homedir(), '.dsh') }
