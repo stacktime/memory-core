@@ -40,7 +40,6 @@
           <div class="line"><span>Node</span><span id="node">检测中…</span></div>
           <div class="line"><span>npm</span><span id="npm">检测中…</span></div>
           <div class="line"><span>dsh</span><span id="dsh">检测中…</span></div>
-          <div class="line"><span>模型</span><span id="model">—</span></div>
           <div class="line"><span>服务</span><span id="service">—</span></div>
           <label>Node 版本<select id="nodeVersion"><option value="24.22.3">24.22.3（推荐）</option><option value="26.13.1">26.13.1</option></select></label>
           <div class="actions">
@@ -54,12 +53,20 @@
           <label>服务端口<input id="port" type="number" value="7801" /></label>
           <label>数据库路径<input id="dbPath" placeholder="默认 app/data/memory.db" /></label>
           <label>令牌<input id="token" placeholder="留空自动生成" /></label>
-          <label><input id="withModel" type="checkbox" /> 下载 Qwen3 模型（约 601MB，可选）</label>
           <div class="actions">
             <button class="primary" id="install">安装/更新并启动</button>
             <button id="uninstall">卸载服务</button>
           </div>
           <div class="warn" id="skipHint"></div>
+        </section>
+        <section class="card">
+          <h2>模型管理（独立）</h2>
+          <div class="line"><span>状态</span><span id="model">未检测</span></div>
+          <div class="line"><span>目录</span><span id="modelPath">—</span></div>
+          <div class="warn">Qwen3-Embedding-0.6B 约 601MB；下载后自动重启服务加载。缺失时服务自动退回 FTS。</div>
+          <div class="actions">
+            <button id="downloadModel">下载模型</button>
+          </div>
         </section>
         <section class="card">
           <h2>配置与自启动</h2>
@@ -73,7 +80,7 @@
         </section>
         <section class="card">
           <h2>说明</h2>
-          <div class="warn">core 源码和插件已随启动器打包（约 1MB），安装时不再访问 GitHub。Node 从 nodejs.org（失败时 npmmirror）下载，依赖走 npm registry（失败时 npmmirror），模型从 Hugging Face（失败时 hf-mirror）。已有合规 Node 可直接使用。</div>
+          <div class="warn">启动器不内置 core 源码；安装时从 GitHub 下载源码和插件。Node 从 nodejs.org（失败时 npmmirror）下载，依赖走 npm registry（失败时 npmmirror），模型在独立卡片中从 Hugging Face（失败时 hf-mirror）下载。已有合规 Node 可直接使用。</div>
           <div class="warn" style="margin-top:8px">没有 dsh 时仍可安装核心服务；不会自动采集/注入/提供工具，安装 DSH 后重新运行安装即可补桥接。</div>
         </section>
       </div>
