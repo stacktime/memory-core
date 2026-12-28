@@ -8,6 +8,13 @@
 
 - 暂无。
 
+## [0.3.18] - 2026-12-28
+
+### 修复
+
+- Windows 启动器不再从 GitHub `codeload`/Release 下载 core 源码和插件；core 源码与插件源码（约 1MB）随启动器打包，安装时只从 npm registry 安装依赖。
+- Node 下载增加 `nodejs.org` → `npmmirror` 镜像兜底；npm install 增加 `registry.npmjs.org` → `registry.npmmirror.com` 兜底；模型继续 Hugging Face / hf-mirror 兜底。
+- 安装过程中的 GitHub 网络失败不再阻塞 core 安装，只有 Node/npm/模型下载取决于对应源。
 ## [0.3.17] - 2026-12-25
 
 ### 修复
