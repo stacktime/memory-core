@@ -12,6 +12,7 @@ const refresh = async () => {
   $('npm').textContent = info.npm || '未找到'
   $('dsh').textContent = info.dsh || '未找到（可仅装核心）'
   $('model').textContent = info.model ? '已下载' : '未下载（FTS 可用）'
+  $('modelPath').textContent = info.modelPath || '—'
   $('service').textContent = info.installed ? (info.healthy ? '运行中' : '已安装，未启动') : '未安装'
   $('autostart').textContent = info.autostart ? '已开启' : '未开启'
   $('port').value = info.port || 7801
@@ -40,7 +41,6 @@ $('install').addEventListener('click', async () => {
     port: Number($('port').value) || 7801,
     dbPath: $('dbPath').value.trim(),
     token: $('token').value.trim(),
-    withModel: $('withModel').checked,
   })
   append(`\n${result.ok ? '安装完成。' : `安装失败：${result.error ?? ''}`}\n`)
   refresh()
@@ -48,6 +48,12 @@ $('install').addEventListener('click', async () => {
 $('uninstall').addEventListener('click', async () => {
   const result = await window.memoryLauncher.uninstall(false)
   append(`\n${result.ok ? '服务已卸载，数据文件保留。' : `卸载失败：${result.error ?? ''}`}\n`)
+  refresh()
+})
+$('downloadModel').addEventListener('click', async () => {
+  append('\n开始下载 Qwen3 模型（约 601MB）…\n')
+  const result = await window.memoryLauncher.downloadModel()
+  append(`\n${result.ok ? '模型下载完成。' : `模型下载失败：${result.error ?? ''}`}\n`)
   refresh()
 })
 $('save').addEventListener('click', async () => {
