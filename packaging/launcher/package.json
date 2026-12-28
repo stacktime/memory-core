@@ -1,6 +1,6 @@
 {
   "name": "memory-core-launcher",
-  "version": "0.3.17",
+  "version": "0.3.18",
   "private": true,
   "type": "module",
   "description": "Memory Core environment launcher for Windows",
@@ -12,7 +12,8 @@
   "main": "main.mjs",
   "scripts": {
     "postinstall": "node node_modules/electron/install.js",
-    "dist:win": "electron-builder --win --x64 --publish never"
+    "stage": "node stage-service.mjs",
+    "dist:win": "npm run stage && electron-builder --win --x64 --publish never"
   },
   "dependencies": {
     "adm-zip": "^0.6.1"
@@ -32,6 +33,12 @@
       "renderer.js",
       "index.html",
       "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "service",
+        "to": "service"
+      }
     ],
     "directories": {
       "output": "../../dist/launcher"
