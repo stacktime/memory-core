@@ -1,6 +1,6 @@
 # Memory Core 架构、演进与路线图
 
-> 当前版本：**0.3.17**（Windows 启动器）
+> 当前版本：**0.3.18**（Windows 启动器）
 > 文档更新：2026-12-25
 > 范围：当前实现的架构、已发布版本的关键修改、演进决策，以及后续方向。
 
@@ -135,11 +135,11 @@ Memory Core 是一个**本地优先的个人记忆服务**。它把日常对话�
 
 | 平台 | 当前产物 | 组成 |
 |---|---|---|
-| Windows | `memory-core-launcher-0.3.17-windows-x64.exe` | Electron portable 启动器，约 105MB；不含 Node/模型/依赖 |
+| Windows | `memory-core-launcher-0.3.18-windows-x64.exe` | Electron portable 启动器，约 105MB；不含 Node/模型/依赖 |
 | Linux | `memory-core-setup-0.3.15-linux-x86_64.AppImage` | 旧 Electron 安装器，内置 runtime/model |
 | macOS arm64 | `memory-core-setup-0.3.15-macos-arm64.zip` | 旧 Electron 安装器，内置 runtime/model |
 
-Windows 启动器按需下载 Node、core 源码、npm 依赖、模型和插件；Linux/macOS 尚未迁移，仍使用 0.3.15 自包含安装器。
+Windows 启动器内置 core/插件源码（约 1MB），按需下载 Node、npm 依赖和模型；Linux/macOS 尚未迁移，仍使用 0.3.15 自包含安装器。
 
 ## 2. 修改记录
 
@@ -155,7 +155,7 @@ Windows 启动器按需下载 Node、core 源码、npm 依赖、模型和插件�
 | 0.3.14 | 2026-12-25 | 自动扫描 DSH；找不到时允许只装核心 |
 | 0.3.15 | 2026-12-25 | 手动选择 dsh、扩展包管理器路径、Windows `.cmd` 兼容 |
 | 0.3.16 | 2026-12-25 | Windows 改为轻量 portable 启动器，去掉内置依赖 |
-| 0.3.17 | 2026-12-25 | 启动器模型下载与 Windows `.cmd` 引号修复 |
+| 0.3.18 | 2026-12-25 | 启动器模型下载与 Windows `.cmd` 引号修复 |
 
 > 0.3.9 之前是内部迭代阶段，未保留完整版本记录；本文只写可追溯的发布节点，不补造历史。
 
@@ -209,7 +209,7 @@ Windows 启动器按需下载 Node、core 源码、npm 依赖、模型和插件�
 - 环境检查/下载、DSH 扫描/手选、安装/卸载、端口/DB/token 配置、自启动；
 - Node 24.22.3 推荐、26.13.1 可选；模型可选；依赖走 npm registry。
 
-#### 0.3.17：Windows 细节修复
+#### 0.3.18：Windows 细节修复
 
 - 模型下载改为启动器内置 HTTPS，HF/hf-mirror 兜底，不依赖 `curl.cmd`；
 - npm/dsh 的 `.cmd` 调用统一 `cmd.exe /d /s /c` + 引号，修复含空格路径。
