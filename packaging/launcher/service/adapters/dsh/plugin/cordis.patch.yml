@@ -1,0 +1,9 @@
+- insert:
+    - id: memory-core-bridge
+      name: dsh-memory-core
+      config:
+        baseUrl: http://127.0.0.1:7801
+        tokenRef: MEMORY_CORE_TOKEN
+        capture: true
+        injectSnapshot: true
+        timeoutMs: 2000
