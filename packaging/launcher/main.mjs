@@ -6,7 +6,6 @@ import { spawn, spawnSync } from 'node:child_process'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { fileURLToPath } from 'node:url'
-import AdmZip from 'adm-zip'
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -17,7 +16,7 @@ const runtimeDir = path.join(installRoot, 'runtime')
 const modelDir = path.join(installRoot, 'models', 'qwen3-embedding-0.6b')
 const runtimeNode = path.join(runtimeDir, isWin ? 'node.exe' : 'node')
 const runtimeNpm = path.join(runtimeDir, isWin ? 'npm.cmd' : 'bin/npm')
-const sourceVersion = '0.3.20'
+const sourceVersion = '0.3.21'
 const sourceUrls = [
   `https://codeload.github.com/stacktime/memory-core/zip/refs/tags/v${sourceVersion}`,
   `https://github.com/stacktime/memory-core/archive/refs/tags/v${sourceVersion}.zip`,
@@ -31,6 +30,24 @@ const supportedNode = (version) => {
 
 let chosenDsh = null
 let serviceProcess = null
+
+function logFile(message) {
+  try {
+    const dir = path.join(process.env.LOCALAPPDATA ?? path.join(os.homedir(), 'AppData', 'Local'), 'MemoryCore')
+    fs.mkdirSync(dir, { recursive: true })
+    fs.appendFileSync(path.join(dir, 'launcher.log'), `[${new Date().toISOString()}] ${message}\n`)
+  } catch {}
+}
+
+function crash(error) {
+  logFile(error?.stack ?? String(error))
+  if (app.isReady()) {
+    try { dialog.showErrorBox('Memory Core Launcher 启动失败', `${error?.message ?? error}\n\n日志：${path.join(process.env.LOCALAPPDATA ?? '', 'MemoryCore', 'launcher.log')}`) } catch {}
+  }
+}
+
+process.on('uncaughtException', crash)
+process.on('unhandledRejection', (error) => crash(error instanceof Error ? error : new Error(String(error))))
 
 function extraPath() {
   const values = (process.env.PATH ?? '').split(path.delimiter)
@@ -86,6 +103,28 @@ function dshPath() {
 
 function log(sender, message) {
   sender?.send('launcher:log', `${message}\n`)
+}
+
+function extractZip(zipPath, destination, sender) {
+  fs.rmSync(destination, { recursive: true, force: true })
+  fs.mkdirSync(destination, { recursive: true })
+  log(sender, `解压 ${path.basename(zipPath)}`)
+  const tar = spawnSync(isWin ? 'tar.exe' : 'tar', ['-xf', zipPath, '-C', destination], {
+    encoding: 'utf8',
+    windowsHide: true,
+  })
+  if (tar.status === 0) return
+  log(sender, `tar 解压失败（${tar.status ?? '-'}），尝试 PowerShell`)
+  const powershell = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
+  const quote = (value) => String(value).replaceAll("'", "''")
+  const command = `Expand-Archive -LiteralPath '${quote(zipPath)}' -DestinationPath '${quote(destination)}' -Force`
+  const fallback = spawnSync(powershell, ['-NoProfile', '-NonInteractive', '-Command', command], {
+    encoding: 'utf8',
+    windowsHide: true,
+  })
+  if (fallback.status !== 0) {
+    throw new Error(`解压失败：${tar.stderr || fallback.stderr || 'tar/PowerShell 都不可用'}`)
+  }
 }
 
 async function download(url, target, sender) {
@@ -182,10 +221,8 @@ async function installNodeVersion(version, sender) {
     }
   }
   if (lastError) throw lastError
-  const zip = new AdmZip(temp)
   const tempDir = path.join(installRoot, '.node-extract')
-  fs.rmSync(tempDir, { recursive: true, force: true })
-  zip.extractAllTo(tempDir, true)
+  extractZip(temp, tempDir, sender)
   const root = fs.readdirSync(tempDir, { withFileTypes: true }).find((entry) => entry.isDirectory())
   if (!root) throw new Error('Node zip 结构异常')
   fs.rmSync(runtimeDir, { recursive: true, force: true })
@@ -222,10 +259,8 @@ async function ensureApp(sender) {
     }
   }
   if (lastError) throw lastError
-  const zip = new AdmZip(temp)
   const tempDir = path.join(installRoot, '.service-extract')
-  fs.rmSync(tempDir, { recursive: true, force: true })
-  zip.extractAllTo(tempDir, true)
+  extractZip(temp, tempDir, sender)
   const root = fs.readdirSync(tempDir, { withFileTypes: true }).find((entry) => entry.isDirectory())
   if (!root) throw new Error('服务源码结构异常')
   const source = path.join(tempDir, root.name)
@@ -598,11 +633,12 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  logFile('launcher window starting')
   createWindow()
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })
-})
+}).catch(crash)
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()
