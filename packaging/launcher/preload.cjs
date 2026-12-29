@@ -2,6 +2,8 @@ const { contextBridge, ipcRenderer } = require('electron')
 
 contextBridge.exposeInMainWorld('memoryLauncher', {
   info: () => ipcRenderer.invoke('launcher:info'),
+  diagnose: () => ipcRenderer.invoke('launcher:diagnose'),
+  start: () => ipcRenderer.invoke('launcher:start'),
   check: () => ipcRenderer.invoke('launcher:check'),
   installNode: (version) => ipcRenderer.invoke('launcher:node', version),
   downloadModel: () => ipcRenderer.invoke('launcher:model'),
