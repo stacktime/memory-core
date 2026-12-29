@@ -5,6 +5,7 @@
 ## 产物
 
 `memory-core-launcher-<version>-windows-x64.exe`（Electron portable，约 100MB）。
+`memory-core-launcher-<version>-windows-x64.zip`（绿色包，解压后运行 exe）。
 
 ## 功能
 
@@ -29,3 +30,4 @@
 - 启动器本身使用 Electron 运行时，但不再包含业务 Node/模型/依赖。
 - 卸载默认停止服务并关闭自启动，保留安装目录和数据；删除数据需手动处理或后续加选项。
 - 未签名，SmartScreen 可能提示。
+- 如果 portable exe 双击无反应，先试 zip 包；仍无窗口时查看 `%LOCALAPPDATA%\MemoryCore\launcher.log`。
