@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const output = path.resolve(here, '..', '..', 'dist', 'launcher')
-const files = fs.readdirSync(output).filter((name) => name.endsWith('.exe')).sort()
+const files = fs.readdirSync(output).filter((name) => /\.(exe|zip)$/.test(name)).sort()
 const lines = []
 for (const name of files) {
   const hash = crypto.createHash('sha256')
