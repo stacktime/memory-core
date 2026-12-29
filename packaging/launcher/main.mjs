@@ -17,7 +17,7 @@ const runtimeDir = path.join(installRoot, 'runtime')
 const modelDir = path.join(installRoot, 'models', 'qwen3-embedding-0.6b')
 const runtimeNode = path.join(runtimeDir, isWin ? 'node.exe' : 'node')
 const runtimeNpm = path.join(runtimeDir, isWin ? 'npm.cmd' : 'bin/npm')
-const sourceVersion = '0.3.19'
+const sourceVersion = '0.3.20'
 const sourceUrls = [
   `https://codeload.github.com/stacktime/memory-core/zip/refs/tags/v${sourceVersion}`,
   `https://github.com/stacktime/memory-core/archive/refs/tags/v${sourceVersion}.zip`,
@@ -381,6 +381,83 @@ function info() {
   }
 }
 
+async function diagnose() {
+  const node = nodeInfo()
+  const dsh = dshPath()
+  const installed = fs.existsSync(path.join(appDir, 'bin', 'install.mjs'))
+  const port = (() => {
+    try { return JSON.parse(fs.readFileSync(path.join(appDir, 'config', 'local.json'), 'utf8')).server?.port ?? 7801 } catch { return 7801 }
+  })()
+  const running = await healthy(port)
+  const hasModel = fs.existsSync(path.join(modelDir, 'onnx', 'model_quantized.onnx'))
+  const autostart = fs.existsSync(autostartFile())
+  const checks = [
+    {
+      id: 'node',
+      title: 'Node.js 运行时',
+      state: node?.supported ? 'ok' : 'bad',
+      detail: node ? `${node.version}${node.supported ? '（满足要求）' : '（版本过低）'}` : '未找到；需要 24.22.3+ 或 26.13.1+',
+      action: 'node',
+      optional: false,
+    },
+    {
+      id: 'dsh',
+      title: 'DSH 桥接',
+      state: dsh ? 'ok' : 'warn',
+      detail: dsh || '未找到 dsh；仍可只安装核心服务，但不会自动采集/注入',
+      action: 'dsh',
+      optional: false,
+    },
+    {
+      id: 'core',
+      title: 'Memory Core 服务',
+      state: installed ? 'ok' : 'bad',
+      detail: installed ? `已安装：${appDir}` : '尚未安装',
+      action: 'core',
+      optional: false,
+    },
+    {
+      id: 'service',
+      title: '服务运行状态',
+      state: running ? 'ok' : installed ? 'warn' : 'bad',
+      detail: running ? `运行中：http://127.0.0.1:${port}` : installed ? '已安装，但健康检查失败' : '安装 core 后启动',
+      action: 'service',
+      optional: false,
+    },
+    {
+      id: 'model',
+      title: 'Qwen3-Embedding 模型',
+      state: hasModel ? 'ok' : 'optional',
+      detail: hasModel ? modelDir : '未下载；跳过则使用 FTS 检索（可选）',
+      action: 'model',
+      optional: true,
+    },
+    {
+      id: 'autostart',
+      title: 'Windows 登录自启动',
+      state: autostart ? 'ok' : 'optional',
+      detail: autostart ? '已开启' : '未开启；不影响手动使用（可选）',
+      action: 'autostart',
+      optional: true,
+    },
+  ]
+  const blocking = checks.filter((check) => !check.optional && check.state === 'bad')
+  const warnings = checks.filter((check) => !check.optional && check.state === 'warn')
+  return {
+    ready: blocking.length === 0 && running,
+    blocking: blocking.length,
+    warnings: warnings.length,
+    running,
+    node,
+    dsh,
+    port,
+    checks,
+    installRoot,
+    modelPath: modelDir,
+    dbPath: (() => { try { return JSON.parse(fs.readFileSync(path.join(appDir, 'config', 'local.json'), 'utf8')).db?.path ?? '' } catch { return '' } })(),
+  }
+}
+
 async function install(options, sender) {
   await ensureNode(sender)
   await ensureApp(sender)
@@ -432,6 +509,21 @@ ipcMain.handle('launcher:model', async (event) => {
     return { ok: true }
   } catch (err) {
     log(event.sender, `模型失败：${String(err?.message ?? err)}`)
+    return { ok: false, error: String(err?.message ?? err) }
+  }
+})
+
+ipcMain.handle('launcher:diagnose', async () => diagnose())
+
+ipcMain.handle('launcher:start', async () => {
+  try {
+    if (!fs.existsSync(path.join(appDir, 'bin', 'install.mjs'))) throw new Error('尚未安装 core')
+    const port = (() => { try { return JSON.parse(fs.readFileSync(path.join(appDir, 'config', 'local.json'), 'utf8')).server?.port ?? 7801 } catch { return 7801 } })()
+    stopService()
+    startService()
+    if (!(await waitHealthy(port))) throw new Error('服务启动后健康检查失败')
+    return { ok: true }
+  } catch (err) {
     return { ok: false, error: String(err?.message ?? err) }
   }
 })
