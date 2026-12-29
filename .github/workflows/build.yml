@@ -112,6 +112,7 @@ jobs:
           name: launcher-windows-x64
           path: |
             dist/launcher/memory-core-launcher-*.exe
+            dist/launcher/memory-core-launcher-*.zip
             dist/launcher/SHA256SUMS-windows-x64
           if-no-files-found: error
 
