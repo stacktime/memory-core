@@ -8,6 +8,14 @@
 
 - 暂无。
 
+## [0.3.21] - 2026-12-29
+
+### 修复
+
+- Windows 启动器移除 `adm-zip` 顶层依赖，改用 Windows 自带 `tar` / PowerShell 解压，避免打包缺依赖导致双击后主进程静默退出。
+- 新增启动崩溃日志 `%LOCALAPPDATA%\MemoryCore\launcher.log` 和错误弹窗。
+- Windows 增加 zip 绿色包（解压后运行 exe），用于排查 portable 自解压包被拦截或无响应的情况。
+
 ## [0.3.20] - 2026-12-29
 
 ### 新增
