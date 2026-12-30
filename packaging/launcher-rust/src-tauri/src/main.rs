@@ -470,6 +470,7 @@ async fn install_node(version: String, app: AppHandle) -> Result<(), String> {
     if !version.chars().all(|ch| ch.is_ascii_digit() || ch == '.') {
         return Err("Node 版本格式无效".into());
     }
+    stop_service();
     let temp_zip = root_dir().join(".node-download.zip");
     let temp_dir = root_dir().join(".node-extract");
     let bases = [
@@ -701,6 +702,7 @@ async fn test_download() -> DownloadTest {
 #[tauri::command]
 async fn install_command(options: InstallOptions, app: AppHandle) -> Result<(), String> {
     ensure_node(&app).await?;
+    stop_service();
     ensure_app(&app).await?;
     let npm = npm_path().ok_or("npm 不可用，请先下载 Node")?;
     let proxy = proxy_env("https://registry.npmjs.org");
