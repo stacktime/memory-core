@@ -897,10 +897,7 @@ async fn uninstall_command(remove_data: bool) -> Result<(), String> {
 fn parent_of_models() -> PathBuf {
     root_dir().join("models")
 }
-    Ok(())
-}
 
-#[tauri::command]
 fn main() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
