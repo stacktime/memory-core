@@ -8,7 +8,8 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{copy, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::time::Duration;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter};
 use uuid::Uuid;
 use zip::ZipArchive;
@@ -22,6 +23,7 @@ const CREATE_NO_WINDOW: u32 = 0x08000000;
 const SOURCE_VERSION: &str = "0.3.22";
 const NODE_MIN_24: (u64, u64, u64) = (24, 22, 3);
 const NODE_MIN_26: (u64, u64, u64) = (26, 13, 1);
+static CANCEL_TEST: AtomicBool = AtomicBool::new(false);
 
 #[derive(Serialize)]
 struct Check {
@@ -60,6 +62,16 @@ struct DownloadTest {
     error: String,
 }
 
+#[derive(Serialize, Clone)]
+struct Progress {
+    label: String,
+    downloaded: u64,
+    total: u64,
+    percent: f64,
+    speed_bps: u64,
+    eta_secs: u64,
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct InstallOptions {
@@ -79,8 +91,49 @@ fn local_app_data() -> PathBuf {
         .unwrap_or_else(|| home().join("AppData").join("Local"))
 }
 
+fn settings_path() -> PathBuf {
+    local_app_data().join("MemoryCoreLauncher").join("settings.json")
+}
+
 fn root_dir() -> PathBuf {
-    local_app_data().join("MemoryCore")
+    let default = local_app_data().join("MemoryCore");
+    let Ok(text) = fs::read_to_string(settings_path()) else { return default };
+    let Ok(value) = serde_json::from_str::<Value>(&text) else { return default };
+    value.get("installRoot")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|path| !path.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or(default)
+}
+
+fn ready_marker() -> PathBuf {
+    root_dir().join(".install-ready")
+}
+
+fn is_ready() -> bool {
+    ready_marker().exists() && app_dir().join("bin").join("install.mjs").exists()
+}
+
+fn set_install_root(path: &str) -> Result<(), String> {
+    let trimmed = path.trim();
+    if trimmed.is_empty() {
+        return Err("安装目录不能为空".into());
+    }
+    let target = PathBuf::from(trimmed);
+    if !target.is_absolute() {
+        return Err("安装目录必须是绝对路径".into());
+    }
+    if app_dir().join("bin").join("install.mjs").exists() && target != root_dir() {
+        return Err("服务已安装，请先卸载再修改安装目录".into());
+    }
+    fs::create_dir_all(&target).map_err(|err| err.to_string())?;
+    let path = settings_path();
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|err| err.to_string())?;
+    }
+    fs::write(path, format!("{}\n", serde_json::to_string_pretty(&json!({ "installRoot": target.to_string_lossy() })).unwrap_or_default()))
+        .map_err(|err| err.to_string())
 }
 
 fn app_dir() -> PathBuf {
@@ -125,6 +178,22 @@ fn hide_console(command: &mut Command) -> &mut Command {
 
 fn emit(app: &AppHandle, message: impl AsRef<str>) {
     let _ = app.emit("launcher-log", message.as_ref().to_string());
+}
+
+fn emit_stage(app: &AppHandle, message: impl AsRef<str>) {
+    let _ = app.emit("launcher-stage", message.as_ref().to_string());
+}
+
+fn emit_progress(app: &AppHandle, label: &str, downloaded: u64, total: u64, speed_bps: u64, eta_secs: u64) {
+    let percent = if total > 0 { (downloaded as f64 / total as f64) * 100.0 } else { 0.0 };
+    let _ = app.emit("launcher-progress", Progress {
+        label: label.to_string(),
+        downloaded,
+        total,
+        percent,
+        speed_bps,
+        eta_secs,
+    });
 }
 
 fn command_output(program: &str, args: &[&str]) -> Option<String> {
@@ -283,7 +352,13 @@ fn proxy_env(url: &str) -> Vec<(String, String)> {
 }
 
 fn http_client(url: &str) -> Result<Client, String> {
-    let mut builder = Client::builder().timeout(Duration::from_secs(600));
+    http_client_with_timeout(url, 600)
+}
+
+fn http_client_with_timeout(url: &str, seconds: u64) -> Result<Client, String> {
+    let mut builder = Client::builder()
+        .connect_timeout(Duration::from_secs(8))
+        .timeout(Duration::from_secs(seconds));
     if let Some(proxy) = proxy_for(url) {
         builder = builder.proxy(reqwest::Proxy::all(&proxy).map_err(|err| err.to_string())?);
     }
@@ -296,17 +371,33 @@ async fn download(url: &str, target: &Path, app: &AppHandle) -> Result<(), Strin
         let temp = target.with_extension("part");
         emit(app, format!("下载 {}", url));
         let client = http_client(url)?;
+        let label = target.file_name().and_then(|value| value.to_str()).unwrap_or("文件").to_string();
+        emit_stage(app, format!("下载 {}", label));
         let result = async {
             let response = client.get(url).send().await.map_err(|err| err.to_string())?;
             if !response.status().is_success() {
                 return Err(format!("HTTP {}", response.status()));
             }
+            let total = response.content_length().unwrap_or(0);
+            let mut downloaded = 0u64;
+            let started = Instant::now();
+            let mut last_emit = Instant::now() - Duration::from_secs(1);
+            emit_progress(app, &label, 0, total, 0, 0);
             let mut file = File::create(&temp).map_err(|err| err.to_string())?;
             let mut stream = response.bytes_stream();
             while let Some(chunk) = stream.next().await {
                 let chunk = chunk.map_err(|err| err.to_string())?;
                 file.write_all(&chunk).map_err(|err| err.to_string())?;
+                downloaded += chunk.len() as u64;
+                if last_emit.elapsed() >= Duration::from_millis(200) {
+                    let elapsed = started.elapsed().as_secs_f64().max(0.001);
+                    let speed = (downloaded as f64 / elapsed) as u64;
+                    let eta = if speed > 0 && total > downloaded { (total - downloaded) / speed } else { 0 };
+                    emit_progress(app, &label, downloaded, total, speed, eta);
+                    last_emit = Instant::now();
+                }
             }
+            emit_progress(app, &label, downloaded, total, 0, 0);
             fs::rename(&temp, target).map_err(|err| err.to_string())
         }.await;
         match result {
@@ -658,7 +749,8 @@ async fn download_model(app: &AppHandle) -> Result<(), String> {
 async fn diagnose() -> Diagnose {
     let node = node_info();
     let dsh = dsh_path();
-    let installed = app_dir().join("bin").join("install.mjs").exists();
+    let files_present = app_dir().join("bin").join("install.mjs").exists();
+    let installed = is_ready();
     let config = existing_config();
     let port = config.pointer("/server/port").and_then(Value::as_u64).unwrap_or(7801) as u16;
     let db_path = config.pointer("/db/path").and_then(Value::as_str).unwrap_or("").to_string();
@@ -684,12 +776,18 @@ async fn diagnose() -> Diagnose {
     checks.push(Check {
         id: "core".into(), title: "Memory Core 服务".into(),
         state: if installed { "ok" } else { "bad" }.into(),
-        detail: if installed { app_dir().to_string_lossy().to_string() } else { "尚未安装".into() },
+        detail: if installed {
+            app_dir().to_string_lossy().to_string()
+        } else if files_present {
+            "安装未完成（依赖/启动失败），请重试安装".into()
+        } else {
+            "尚未安装".into()
+        },
         optional: false,
     });
     checks.push(Check {
         id: "service".into(), title: "服务运行状态".into(),
-        state: if running { "ok" } else if installed { "warn" } else { "bad" }.into(),
+        state: if running && installed { "ok" } else if installed { "warn" } else { "bad" }.into(),
         detail: if running { format!("运行中：http://127.0.0.1:{port}") } else { "健康检查失败或未启动".into() },
         optional: false,
     });
@@ -734,7 +832,8 @@ async fn install_node_command(version: String, app: AppHandle) -> Result<(), Str
 }
 
 #[tauri::command]
-async fn test_download() -> Vec<DownloadTest> {
+async fn test_download(app: AppHandle) -> Vec<DownloadTest> {
+    CANCEL_TEST.store(false, Ordering::SeqCst);
     let codeload = format!("https://codeload.github.com/stacktime/memory-core/zip/refs/tags/v{SOURCE_VERSION}");
     let endpoints = [
         ("GitHub 仓库", "https://github.com/stacktime/memory-core"),
@@ -743,8 +842,12 @@ async fn test_download() -> Vec<DownloadTest> {
     ];
     let mut results = Vec::new();
     for (name, url) in endpoints {
+        if CANCEL_TEST.load(Ordering::SeqCst) {
+            break;
+        }
+        emit_stage(&app, format!("测试 {}", name));
         let proxy = system_proxy(url);
-        let client = match http_client(url) {
+        let client = match http_client_with_timeout(url, 15) {
             Ok(client) => client,
             Err(err) => {
                 results.push(DownloadTest { name: name.into(), url: url.into(), ok: false, status: 0, bytes: 0, proxy, error: err });
@@ -773,7 +876,13 @@ async fn test_download() -> Vec<DownloadTest> {
 }
 
 #[tauri::command]
+fn cancel_test() {
+    CANCEL_TEST.store(true, Ordering::SeqCst);
+}
+
+#[tauri::command]
 async fn install_command(options: InstallOptions, app: AppHandle) -> Result<(), String> {
+    let _ = fs::remove_file(ready_marker());
     ensure_node(&app).await?;
     stop_service();
     ensure_app(&app).await?;
@@ -805,12 +914,16 @@ async fn install_command(options: InstallOptions, app: AppHandle) -> Result<(), 
     stop_service();
     start_service()?;
     if !wait_health(options.port).await { return Err("服务启动后健康检查失败".into()); }
+    fs::write(ready_marker(), format!("{}\n", SOURCE_VERSION)).map_err(|err| err.to_string())?;
     emit(&app, "安装完成");
     Ok(())
 }
 
 #[tauri::command]
 async fn start_command() -> Result<(), String> {
+    if !is_ready() {
+        return Err("安装尚未完成，请先完成安装/更新".into());
+    }
     stop_service();
     start_service()?;
     let port = existing_config().pointer("/server/port").and_then(Value::as_u64).unwrap_or(7801) as u16;
@@ -819,6 +932,9 @@ async fn start_command() -> Result<(), String> {
 
 #[tauri::command]
 async fn save_config_command(options: InstallOptions, app: AppHandle) -> Result<(), String> {
+    if !is_ready() {
+        return Err("安装尚未完成，请先完成安装/更新".into());
+    }
     let token = write_config(&options);
     if !app_dir().join("bin").join("install.mjs").exists() { return Ok(()); }
     let dsh = dsh_path();
@@ -838,7 +954,7 @@ async fn save_config_command(options: InstallOptions, app: AppHandle) -> Result<
 
 #[tauri::command]
 async fn download_model_command(app: AppHandle) -> Result<(), String> {
-    let installed = app_dir().join("bin").join("install.mjs").exists();
+    let installed = is_ready();
     if installed {
         stop_service();
     }
@@ -853,7 +969,7 @@ async fn download_model_command(app: AppHandle) -> Result<(), String> {
 
 #[tauri::command]
 async fn delete_model_command(app: AppHandle) -> Result<(), String> {
-    let installed = app_dir().join("bin").join("install.mjs").exists();
+    let installed = is_ready();
     if installed {
         stop_service();
     }
@@ -876,8 +992,14 @@ fn set_autostart_command(enabled: bool) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn set_install_root_command(path: String) -> Result<(), String> {
+    set_install_root(&path)
+}
+
+#[tauri::command]
 async fn uninstall_command(remove_data: bool) -> Result<(), String> {
     stop_service();
+    let _ = fs::remove_file(ready_marker());
     let _ = set_autostart(false);
     if let Some(dsh) = dsh_path() {
         let _ = run_hidden(
@@ -924,12 +1046,14 @@ fn main() {
             diagnose_command,
             install_node_command,
             test_download,
+            cancel_test,
             install_command,
             start_command,
             save_config_command,
             download_model_command,
             delete_model_command,
             set_autostart_command,
+            set_install_root_command,
             uninstall_command,
         ])
         .run(tauri::generate_context!())
