@@ -692,9 +692,13 @@ async fn diagnose() -> Diagnose {
         optional: false,
     });
     checks.push(Check {
-        id: "model".into(), title: "Qwen3 模型".into(),
+        id: "model".into(), title: "向量模型".into(),
         state: if model { "ok" } else { "optional" }.into(),
-        detail: if model { model_dir().to_string_lossy().to_string() } else { "未下载；FTS 仍可用（可选）".into() },
+        detail: if model {
+            format!("Qwen3-Embedding-0.6B：{}", model_dir().to_string_lossy())
+        } else {
+            "未下载 Qwen3-Embedding-0.6B；FTS 仍可用（可选）".into()
+        },
         optional: true,
     });
     checks.push(Check {
@@ -814,14 +818,36 @@ async fn save_config_command(options: InstallOptions, app: AppHandle) -> Result<
 
 #[tauri::command]
 async fn download_model_command(app: AppHandle) -> Result<(), String> {
+    let installed = app_dir().join("bin").join("install.mjs").exists();
+    if installed {
+        stop_service();
+    }
     download_model(&app).await?;
-    if !app_dir().join("bin").join("install.mjs").exists() {
+    if !installed {
         return Ok(());
     }
-    stop_service();
     start_service()?;
     let port = existing_config().pointer("/server/port").and_then(Value::as_u64).unwrap_or(7801) as u16;
     if wait_health(port).await { Ok(()) } else { Err("模型下载完成，但服务重启失败".into()) }
+}
+
+#[tauri::command]
+async fn delete_model_command(app: AppHandle) -> Result<(), String> {
+    let installed = app_dir().join("bin").join("install.mjs").exists();
+    if installed {
+        stop_service();
+    }
+    fs::remove_dir_all(model_dir()).map_err(|err| err.to_string())?;
+    let _ = fs::remove_dir(parent_of_models());
+    emit(&app, "向量模型已删除");
+    if installed {
+        start_service()?;
+        let port = existing_config().pointer("/server/port").and_then(Value::as_u64).unwrap_or(7801) as u16;
+        if !wait_health(port).await {
+            return Err("向量模型已删除，但服务重启失败".into());
+        }
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -833,7 +859,44 @@ fn set_autostart_command(enabled: bool) -> Result<(), String> {
 async fn uninstall_command(remove_data: bool) -> Result<(), String> {
     stop_service();
     let _ = set_autostart(false);
-    if remove_data { let _ = fs::remove_dir_all(root_dir()); }
+    if let Some(dsh) = dsh_path() {
+        let _ = run_hidden(
+            &dsh,
+            &["plugin".into(), "--profile".into(), "web".into(), "remove".into(), "dsh-memory-core".into()],
+            None,
+            &[],
+        );
+    }
+    if remove_data {
+        fs::remove_dir_all(root_dir()).map_err(|err| err.to_string())?;
+        return Ok(());
+    }
+    for item in [
+        "bin", "src", "adapters", "packaging", "package.json", "package-lock.json",
+        ".npmrc", ".service-version", "start-memory-core.vbs",
+    ] {
+        let path = app_dir().join(item);
+        if path.is_dir() {
+            let _ = fs::remove_dir_all(path);
+        } else {
+            let _ = fs::remove_file(path);
+        }
+    }
+    let _ = fs::remove_dir_all(runtime_dir());
+    let _ = fs::remove_dir_all(parent_of_models());
+    let _ = fs::remove_dir_all(root_dir().join(".preserve"));
+    let _ = fs::remove_file(root_dir().join(".node-download.zip"));
+    let _ = fs::remove_dir_all(root_dir().join(".node-extract"));
+    let _ = fs::remove_file(root_dir().join(".service.zip"));
+    let _ = fs::remove_dir_all(root_dir().join(".service-extract"));
+    let _ = fs::remove_file(root_dir().join("launcher.log"));
+    let _ = fs::remove_file(root_dir().join("launcher-service.log"));
+    Ok(())
+}
+
+fn parent_of_models() -> PathBuf {
+    root_dir().join("models")
+}
     Ok(())
 }
 
@@ -848,6 +911,7 @@ fn main() {
             start_command,
             save_config_command,
             download_model_command,
+            delete_model_command,
             set_autostart_command,
             uninstall_command,
         ])
