@@ -14,3 +14,6 @@ token.txt
 packaging/desktop/installer/package-lock.json
 packaging/launcher/package-lock.json
 packaging/launcher/service/
+packaging/launcher-rust/node_modules/
+packaging/launcher-rust/src-tauri/target/
+packaging/launcher-rust/package-lock.json
