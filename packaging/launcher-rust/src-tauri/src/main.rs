@@ -383,7 +383,14 @@ fn run_hidden(program: &str, args: &[String], cwd: Option<&Path>, envs: &[(Strin
     for (key, value) in envs {
         command.env(key, value);
     }
-    let output = command.output().map_err(|err| err.to_string())?;
+    let command_label = if is_cmd {
+        format!("cmd.exe /d /s /c {} {}", program, args.join(" "))
+    } else {
+        format!("{} {}", program, args.join(" "))
+    };
+    let output = command
+        .output()
+        .map_err(|err| format!("执行 {} 失败：{}", command_label, err))?;
     let text = format!(
         "{}{}",
         String::from_utf8_lossy(&output.stdout),
@@ -471,7 +478,10 @@ fn start_service() -> Result<(), String> {
         .stdin(Stdio::null())
         .stdout(Stdio::from(log.try_clone().map_err(|err| err.to_string())?))
         .stderr(Stdio::from(log));
-    command.spawn().map(|_| ()).map_err(|err| err.to_string())
+    command
+        .spawn()
+        .map(|_| ())
+        .map_err(|err| format!("启动 {} 失败：{}", runtime_node().display(), err))
 }
 
 fn set_autostart(enabled: bool) -> Result<(), String> {
@@ -744,6 +754,7 @@ async fn install_command(options: InstallOptions, app: AppHandle) -> Result<(), 
     stop_service();
     ensure_app(&app).await?;
     let npm = npm_path().ok_or("npm 不可用，请先下载 Node")?;
+    emit(&app, format!("使用 npm：{}", npm.display()));
     let proxy = proxy_env("https://registry.npmjs.org");
     let mut npm_ok = false;
     for registry in ["https://registry.npmjs.org", "https://registry.npmmirror.com"] {
