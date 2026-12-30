@@ -7,42 +7,130 @@
     <style>
       :root { color-scheme: dark; }
       * { box-sizing: border-box; }
-      body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif; background: radial-gradient(circle at 15% 0%, #162744, #0b1220 58%); color: #e2e8f0; }
-      main { max-width: 920px; margin: 0 auto; padding: 28px; }
-      .top { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; }
-      .sub { color: #94a3b8; font-size: 12px; }
-      h1 { margin: 6px 0 4px; font-size: 28px; }
-      button { padding: 8px 12px; border: 1px solid #475569; border-radius: 8px; background: #1e293b; color: #e2e8f0; font: inherit; cursor: pointer; }
+      html, body { height: 100%; }
+      body {
+        margin: 0;
+        overflow: hidden;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+        background: radial-gradient(circle at 15% 0%, #162744, #0b1220 58%);
+        color: #e2e8f0;
+      }
+      main {
+        height: 100vh;
+        max-height: 100vh;
+        padding: 14px 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        overflow: hidden;
+      }
+      .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex: none; }
+      .sub { color: #94a3b8; font-size: 11px; }
+      h1 { margin: 2px 0 1px; font-size: 24px; }
+      h2 { margin: 0 0 8px; color: #5eead4; font-size: 12px; }
+      button {
+        padding: 7px 10px;
+        border: 1px solid #475569;
+        border-radius: 7px;
+        background: #1e293b;
+        color: #e2e8f0;
+        font: inherit;
+        font-size: 12px;
+        cursor: pointer;
+      }
       button.primary { background: #22c55e; border-color: #22c55e; color: #052e16; font-weight: 700; }
       button.ghost { background: transparent; }
-      button.small { padding: 6px 9px; font-size: 12px; }
-      button:disabled { opacity: .5; cursor: wait; }
-      .readiness { margin-top: 18px; padding: 18px; border-radius: 14px; border: 1px solid #334155; background: linear-gradient(120deg, rgba(20,35,55,.9), rgba(15,23,42,.9)); }
+      button.small { padding: 5px 8px; font-size: 11px; white-space: nowrap; }
+      button:disabled { opacity: .45; cursor: wait; }
+      .readiness {
+        flex: none;
+        padding: 10px 14px;
+        border-radius: 12px;
+        border: 1px solid #334155;
+        background: linear-gradient(120deg, rgba(20,35,55,.9), rgba(15,23,42,.9));
+      }
       .readiness.ready { border-color: #22c55e; }
       .readiness.blocked { border-color: #f59e0b; }
-      .big { font-size: 26px; font-weight: 800; }
-      .detail { color: #cbd5e1; font-size: 13px; line-height: 1.6; margin-top: 5px; }
-      .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
-      .checklist { margin-top: 16px; border: 1px solid #263449; border-radius: 14px; overflow: hidden; background: rgba(15,23,42,.78); }
-      .check { display: grid; grid-template-columns: 22px 1fr auto; gap: 10px; align-items: center; padding: 13px 15px; border-bottom: 1px solid #1e293b; }
-      .check:last-child { border-bottom: 0; }
-      .dot { width: 10px; height: 10px; border-radius: 50%; background: #64748b; margin-left: 2px; }
-      .dot.ok { background: #22c55e; box-shadow: 0 0 9px rgba(34,197,94,.7); }
+      .big { font-size: 19px; font-weight: 800; }
+      .detail { color: #cbd5e1; font-size: 11px; line-height: 1.45; margin-top: 2px; }
+      .actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 7px; }
+      .workspace {
+        flex: 1 1 auto;
+        min-height: 0;
+        display: grid;
+        grid-template-columns: minmax(0, 1.55fr) minmax(255px, .85fr);
+        gap: 10px;
+      }
+      .panel {
+        min-height: 0;
+        border: 1px solid #263449;
+        border-radius: 12px;
+        background: rgba(15,23,42,.78);
+        padding: 10px 12px;
+        overflow: hidden;
+      }
+      .checklist { display: flex; flex-direction: column; min-height: 0; }
+      .checklist-head { display: flex; justify-content: space-between; align-items: center; flex: none; margin-bottom: 4px; }
+      #checks { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: space-between; }
+      .check { display: grid; grid-template-columns: 18px 1fr auto; gap: 7px; align-items: center; padding: 3px 0; }
+      .dot { width: 9px; height: 9px; border-radius: 50%; background: #64748b; margin-left: 2px; }
+      .dot.ok { background: #22c55e; box-shadow: 0 0 8px rgba(34,197,94,.7); }
       .dot.warn { background: #f59e0b; }
       .dot.bad { background: #ef4444; }
       .dot.optional { background: #64748b; }
-      .check-title { font-size: 14px; font-weight: 700; display: flex; gap: 7px; align-items: center; }
-      .badge { font-size: 10px; color: #94a3b8; border: 1px solid #334155; border-radius: 10px; padding: 1px 6px; font-weight: 400; }
-      .check-detail { color: #94a3b8; font-size: 12px; margin-top: 3px; overflow-wrap: anywhere; }
-      .check-action { display: flex; gap: 7px; align-items: center; }
-      select { padding: 6px 8px; border: 1px solid #334155; border-radius: 7px; background: #0b1220; color: #e2e8f0; font: inherit; font-size: 12px; }
-      .advanced { margin-top: 14px; border: 1px solid #263449; border-radius: 12px; background: rgba(15,23,42,.72); padding: 0 15px; }
-      .advanced summary, summary.logs { cursor: pointer; padding: 13px 0; color: #94a3b8; font-size: 13px; }
-      .form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding-bottom: 14px; }
-      label { display: grid; gap: 4px; font-size: 12px; color: #94a3b8; }
-      input { width: 100%; padding: 7px 9px; border: 1px solid #334155; border-radius: 7px; background: #0b1220; color: #e2e8f0; font: inherit; }
-      pre { margin: 10px 0 14px; max-height: 210px; overflow: auto; padding: 12px; border-radius: 10px; background: #070d18; color: #cbd5e1; font: 12px/1.5 ui-monospace, Menlo, monospace; white-space: pre-wrap; }
-      @media (max-width: 700px) { .check { grid-template-columns: 22px 1fr; } .check-action { grid-column: 2; justify-content: flex-start; } .form { grid-template-columns: 1fr; } }
+      .check-title { font-size: 12px; font-weight: 700; display: flex; gap: 6px; align-items: center; }
+      .badge { font-size: 9px; color: #94a3b8; border: 1px solid #334155; border-radius: 9px; padding: 0 5px; font-weight: 400; }
+      .check-detail { color: #94a3b8; font-size: 10px; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .check-action { display: flex; gap: 5px; align-items: center; }
+      select {
+        padding: 5px 6px;
+        border: 1px solid #334155;
+        border-radius: 6px;
+        background: #0b1220;
+        color: #e2e8f0;
+        font: inherit;
+        font-size: 10px;
+      }
+      .settings { display: flex; flex-direction: column; }
+      .form { display: grid; gap: 6px; }
+      label { display: grid; gap: 2px; font-size: 10px; color: #94a3b8; }
+      input {
+        width: 100%;
+        padding: 5px 7px;
+        border: 1px solid #334155;
+        border-radius: 6px;
+        background: #0b1220;
+        color: #e2e8f0;
+        font: inherit;
+        font-size: 11px;
+      }
+      .settings .actions { margin-top: 8px; }
+      .hint { margin-top: auto; padding-top: 7px; color: #64748b; font-size: 10px; line-height: 1.45; }
+      .log-panel {
+        flex: 0 0 178px;
+        min-height: 178px;
+        border: 1px solid #263449;
+        border-radius: 12px;
+        background: #070d18;
+        padding: 8px 10px;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      .log-head { display: flex; justify-content: space-between; align-items: center; flex: none; color: #94a3b8; font-size: 11px; }
+      #log {
+        flex: 1 1 auto;
+        min-height: 0;
+        margin: 5px 0 0;
+        overflow: auto;
+        color: #cbd5e1;
+        font: 11px/1.45 ui-monospace, Menlo, monospace;
+        white-space: pre-wrap;
+      }
+      @media (max-width: 760px) {
+        .workspace { grid-template-columns: 1fr; }
+        .settings { display: none; }
+      }
     </style>
   </head>
   <body>
@@ -54,6 +142,7 @@
         </div>
         <button id="refresh" class="ghost">重新检查</button>
       </div>
+
       <section class="readiness" id="readiness">
         <div class="big" id="summary">正在检查…</div>
         <div class="detail" id="summaryDetail">读取 Node、DSH、core、服务和模型状态。</div>
@@ -63,24 +152,40 @@
           <button id="openDsh" class="ghost">打开 DSH</button>
         </div>
       </section>
-      <section class="checklist" id="checks"></section>
-      <details class="advanced">
-        <summary>服务设置（高级）</summary>
-        <div class="form">
-          <label>服务端口<input id="port" type="number" value="7801" /></label>
-          <label>数据库路径<input id="dbPath" placeholder="默认 app/data/memory.db" /></label>
-          <label>令牌<input id="token" placeholder="留空保持不变 / 自动生成" /></label>
-          <label>安装目录<input id="installRoot" disabled /></label>
+
+      <div class="workspace">
+        <section class="panel checklist">
+          <div class="checklist-head">
+            <h2>环境体检</h2>
+          </div>
+          <div id="checks"></div>
+        </section>
+
+        <aside class="panel settings">
+          <h2>服务设置</h2>
+          <div class="form">
+            <label>端口<input id="port" type="number" value="7801" /></label>
+            <label>数据库路径<input id="dbPath" placeholder="默认 app/data/memory.db" /></label>
+            <label>令牌<input id="token" placeholder="留空保持不变" /></label>
+            <label>安装目录<input id="installRoot" disabled /></label>
+          </div>
+          <div class="actions">
+            <button id="save">保存配置并检查</button>
+          </div>
+          <div class="actions">
+            <button id="uninstall" class="ghost">卸载服务（保留数据）</button>
+          </div>
+          <div class="hint">模型在体检列表中单独下载；缺失时服务自动走 FTS。</div>
+        </aside>
+      </div>
+
+      <section class="log-panel">
+        <div class="log-head">
+          <span>操作日志（固定显示）</span>
+          <span id="logState">就绪</span>
         </div>
-        <div class="actions" style="padding-bottom:14px">
-          <button id="save">保存配置并检查</button>
-          <button id="uninstall" class="ghost">卸载服务（保留数据）</button>
-        </div>
-      </details>
-      <details class="logs">
-        <summary class="logs">安装/下载日志</summary>
         <pre id="log">等待操作…</pre>
-      </details>
+      </section>
     </main>
     <script src="app.js"></script>
   </body>
