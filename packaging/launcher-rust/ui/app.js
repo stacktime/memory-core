@@ -71,6 +71,10 @@ const render = () => {
     $('summary').textContent = missing.length ? `还有 ${missing.length} 项必需项待处理` : '核心可用，但服务未运行'
     $('summaryDetail').textContent = missing.map((check) => check.title).join(' · ') || '点击“一键修复必需项”启动服务。'
   }
+  const repair = $('repairAll')
+  repair.disabled = state.ready && state.warnings === 0
+  repair.textContent = repair.disabled ? '必需项已就绪' : '一键修复必需项'
+  repair.title = '只自动处理 Node、core 安装和服务启动；不会自动安装 Agent 平台'
   const list = $('checks')
   list.textContent = ''
   for (const check of state.checks) {
@@ -130,6 +134,14 @@ const runInstall = async () => {
 }
 
 const repairAll = async () => {
+  if (state.ready && state.warnings > 0) {
+    append('核心服务已就绪；Agent 平台桥接属于外部安装，启动器不会自动安装或打开。')
+    return
+  }
+  if (state.ready) {
+    append('所有必需项已就绪，无需修复。')
+    return
+  }
   setBusy(true)
   try {
     progress('开始检查并修复必需项…')
