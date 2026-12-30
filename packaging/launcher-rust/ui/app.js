@@ -5,20 +5,24 @@ let state = null
 let busy = false
 let nodeVersion = '24.22.3'
 
+const stamp = () => new Date().toLocaleTimeString('zh-CN', { hour12: false })
 const append = (text) => {
-  $('log').textContent += `${text}\n`
+  $('log').textContent += `[${stamp()}] ${text}\n`
   $('log').scrollTop = $('log').scrollHeight
+}
+const setLogState = (text) => { $('logState').textContent = text }
+const progress = (text) => {
+  setLogState('进行中')
+  append(text)
 }
 if (listen) {
   listen('launcher-log', (event) => append(event.payload))
 }
 
-const escapeHtml = (text) => String(text)
-  .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
-
 const setBusy = (value) => {
   busy = value
   for (const button of document.querySelectorAll('button')) button.disabled = value
+  setLogState(value ? '执行中…' : '就绪')
 }
 
 const nodeSelect = () => {
@@ -30,7 +34,10 @@ const nodeSelect = () => {
     if (value === nodeVersion) option.selected = true
     select.append(option)
   }
-  select.addEventListener('change', () => { nodeVersion = select.value })
+  select.addEventListener('change', () => {
+    nodeVersion = select.value
+    append(`Node 版本切换为 ${nodeVersion}`)
+  })
   return select
 }
 
@@ -49,17 +56,16 @@ const render = () => {
   $('dbPath').value = state.dbPath || ''
   $('installRoot').value = state.installRoot || ''
   const missing = state.checks.filter((check) => !check.optional && check.state !== 'ok')
-  const blocked = !state.ready
   const readiness = $('readiness')
   readiness.classList.toggle('ready', state.ready)
-  readiness.classList.toggle('blocked', blocked)
+  readiness.classList.toggle('blocked', !state.ready)
   if (state.ready) {
     if (state.warnings) {
-      $('summary').textContent = '核心就绪，但还有 1 项未完成'
-      $('summaryDetail').textContent = 'DSH 桥接未安装：核心可用，但不会自动采集/注入。'
+      $('summary').textContent = '核心就绪，但 DSH 桥接未完成'
+      $('summaryDetail').textContent = `核心运行中，系统代理 ${state.proxy || 'DIRECT'}；DSH 桥接未安装，不会自动采集/注入。`
     } else {
       $('summary').textContent = '全部就绪，可以开始使用'
-      $('summaryDetail').textContent = `核心服务运行中：http://127.0.0.1:${state.port}；系统代理：${state.proxy || 'DIRECT'}`
+      $('summaryDetail').textContent = `核心运行中：http://127.0.0.1:${state.port}；系统代理 ${state.proxy || 'DIRECT'}`
     }
   } else {
     $('summary').textContent = missing.length ? `还有 ${missing.length} 项必需项待处理` : '核心可用，但服务未运行'
@@ -85,6 +91,7 @@ const render = () => {
     const detail = document.createElement('div')
     detail.className = 'check-detail'
     detail.textContent = check.detail
+    detail.title = check.detail
     content.append(title, detail)
     const action = document.createElement('div')
     action.className = 'check-action'
@@ -103,9 +110,10 @@ const render = () => {
   }
 }
 
-const refresh = async () => {
+const refresh = async (showLog = false) => {
   state = await invoke('diagnose_command')
   render()
+  if (showLog) append('状态已刷新')
 }
 
 const installOptions = () => ({
@@ -116,17 +124,18 @@ const installOptions = () => ({
 })
 
 const runInstall = async () => {
-  append('\n开始安装/更新…\n')
+  progress('开始安装/更新 core，请稍候…')
   await invoke('install_command', { options: installOptions() })
-  append('\n安装完成。\n')
+  append('安装/更新完成')
   await refresh()
 }
 
 const repairAll = async () => {
   setBusy(true)
   try {
+    progress('开始检查并修复必需项…')
     if (!state.nodeSupported) {
-      append(`\n下载 Node ${nodeVersion}…\n`)
+      progress(`下载 Node ${nodeVersion}…`)
       await invoke('install_node_command', { version: nodeVersion })
     }
     await refresh()
@@ -136,64 +145,90 @@ const repairAll = async () => {
       return
     }
     if (!state.ready) {
+      progress('服务未运行，正在启动…')
       await invoke('start_command')
     }
+    append('必需项修复完成')
   } catch (err) {
-    append(`\n修复失败：${err}\n`)
+    append(`修复失败：${err}`)
   } finally {
     setBusy(false)
     await refresh()
   }
 }
 
-$('refresh').addEventListener('click', refresh)
+$('refresh').addEventListener('click', async () => {
+  setBusy(true)
+  try {
+    progress('重新检查环境…')
+    await refresh(true)
+  } catch (err) {
+    append(`检查失败：${err}`)
+  } finally {
+    setBusy(false)
+  }
+})
 $('repairAll').addEventListener('click', repairAll)
 $('test').addEventListener('click', async () => {
-  append('\n测试 GitHub 下载…')
-  const result = await invoke('test_download')
-  append(JSON.stringify(result, null, 2))
+  setBusy(true)
+  try {
+    progress('测试 GitHub 下载…')
+    const result = await invoke('test_download')
+    append(JSON.stringify(result, null, 2))
+  } catch (err) {
+    append(`测试失败：${err}`)
+  } finally {
+    setBusy(false)
+  }
 })
-$('openDsh').addEventListener('click', () => invoke('open_dsh'))
+$('openDsh').addEventListener('click', async () => {
+  progress('打开 DSH…')
+  try { await invoke('open_dsh') } catch (err) { append(`打开失败：${err}`) }
+})
 
 $('checks').addEventListener('click', async (event) => {
   const button = event.target.closest('button[data-action]')
   if (!button || busy) return
   const action = button.dataset.action
+  const title = state.checks.find((check) => check.id === action)?.title ?? action
   setBusy(true)
   try {
     if (action === 'node') {
-      append(`\n下载 Node ${nodeVersion}…\n`)
+      progress(`${title}：下载/切换 Node ${nodeVersion}…`)
       await invoke('install_node_command', { version: nodeVersion })
     } else if (action === 'dsh') {
-      append('\n重新扫描 DSH…\n')
+      progress('重新扫描 DSH…')
     } else if (action === 'core') {
       await runInstall()
     } else if (action === 'service') {
-      append('\n启动服务…\n')
+      progress('启动/重启服务…')
       await invoke('start_command')
     } else if (action === 'model') {
-      append('\n开始下载 Qwen3 模型（约 601MB）…\n')
+      progress('开始下载 Qwen3 模型（约 601MB）…')
       await invoke('download_model_command')
-      append('\n模型下载完成。\n')
+      append('模型下载完成')
     } else if (action === 'autostart') {
       const enabled = !state.autostart
+      progress(`${enabled ? '开启' : '关闭'}登录自启动…`)
       await invoke('set_autostart_command', { enabled })
     }
   } catch (err) {
-    append(`\n操作失败：${err}\n`)
+    append(`操作失败：${err}`)
   } finally {
     setBusy(false)
     await refresh()
+    append('操作结束')
   }
 })
 
 $('save').addEventListener('click', async () => {
   setBusy(true)
   try {
+    progress('保存服务配置并检查…')
     await invoke('save_config_command', { options: installOptions() })
-    append('\n配置已保存并检查。\n')
+    append('配置已保存并检查')
   } catch (err) {
-    append(`\n配置失败：${err}\n`)
+    append(`配置失败：${err}`)
   } finally {
     setBusy(false)
     await refresh()
@@ -204,10 +239,11 @@ $('uninstall').addEventListener('click', async () => {
   if (!window.confirm('卸载服务会停止进程并关闭自启动，但保留数据。继续？')) return
   setBusy(true)
   try {
+    progress('卸载服务…')
     await invoke('uninstall_command', { removeData: false })
-    append('\n服务已卸载，数据目录保留。\n')
+    append('服务已卸载，数据目录保留')
   } catch (err) {
-    append(`\n卸载失败：${err}\n`)
+    append(`卸载失败：${err}`)
   } finally {
     setBusy(false)
     await refresh()
@@ -217,5 +253,6 @@ $('uninstall').addEventListener('click', async () => {
 if (!invoke) {
   append('Tauri API 不可用；请通过 Rust exe 启动，而不是普通浏览器。')
 } else {
-  refresh().catch((err) => append(`诊断失败：${err}`))
+  progress('启动检查，读取环境状态…')
+  refresh().then(() => setLogState('就绪')).catch((err) => append(`诊断失败：${err}`))
 }
