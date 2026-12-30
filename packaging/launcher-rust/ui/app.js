@@ -87,7 +87,7 @@ const nodeSelect = () => {
 
 const actionLabel = (check) => {
   if (check.id === 'node') return check.state === 'ok' ? '重新下载' : '下载/切换'
-  if (check.id === 'dsh') return '重新扫描'
+  if (check.id === 'dsh') return check.state === 'ok' ? '重新选择' : '选择 Agent'
   if (check.id === 'core') return check.state === 'ok' ? '重装/更新' : '安装 core'
   if (check.id === 'service') return check.state === 'ok' ? '重启服务' : check.state === 'warn' ? '启动服务' : '先安装 core'
   if (check.id === 'model') return check.state === 'ok' ? '删除模型' : '下载模型'
@@ -257,7 +257,9 @@ $('checks').addEventListener('click', async (event) => {
       progress(`${title}：下载/切换 Node ${nodeVersion}…`)
       await invoke('install_node_command', { version: nodeVersion })
     } else if (action === 'dsh') {
-      progress('重新扫描 Agent 平台…')
+      progress('选择 Agent 平台可执行文件…')
+      const picked = await invoke('choose_agent_path')
+      append(picked ? `已选择 Agent 平台：${picked}` : '未选择文件')
     } else if (action === 'core') {
       await runInstall()
     } else if (action === 'service') {
