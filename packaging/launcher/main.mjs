@@ -6,7 +6,7 @@ import { spawn, spawnSync } from 'node:child_process'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { fileURLToPath } from 'node:url'
-import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, net, session, shell } from 'electron'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const isWin = process.platform === 'win32'
@@ -16,7 +16,7 @@ const runtimeDir = path.join(installRoot, 'runtime')
 const modelDir = path.join(installRoot, 'models', 'qwen3-embedding-0.6b')
 const runtimeNode = path.join(runtimeDir, isWin ? 'node.exe' : 'node')
 const runtimeNpm = path.join(runtimeDir, isWin ? 'npm.cmd' : 'bin/npm')
-const sourceVersion = '0.3.21'
+const sourceVersion = '0.3.22'
 const sourceUrls = [
   `https://codeload.github.com/stacktime/memory-core/zip/refs/tags/v${sourceVersion}`,
   `https://github.com/stacktime/memory-core/archive/refs/tags/v${sourceVersion}.zip`,
@@ -133,7 +133,8 @@ async function download(url, target, sender) {
     const temp = `${target}.part`
     try {
       log(sender, `下载 ${url}`)
-      const res = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(10 * 60 * 1000) })
+      log(sender, '使用 Electron 网络栈（跟随系统代理）下载')
+      const res = await net.fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(10 * 60 * 1000) })
       if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`)
       await pipeline(Readable.fromWeb(res.body), fs.createWriteStream(temp))
       fs.renameSync(temp, target)
@@ -141,8 +142,28 @@ async function download(url, target, sender) {
     } catch (err) {
       fs.rmSync(temp, { force: true })
       if (attempt === 3) throw err
-      log(sender, `下载中断，重试 ${attempt}/3`)
+      log(sender, `下载中断，重试 ${attempt}/3（${err?.message ?? err}）`)
     }
+  }
+}
+
+async function proxyEnvironment(sender) {
+  try {
+    const resolved = await session.defaultSession.resolveProxy('https://registry.npmjs.org')
+    log(sender, `系统代理：${resolved || 'DIRECT'}`)
+    const proxy = resolved.split(';').map((item) => item.trim()).find((item) => /^PROXY\s+/i.test(item))
+    if (!proxy) return {}
+    const address = proxy.replace(/^PROXY\s+/i, '').trim()
+    const url = `http://${address}`
+    return {
+      HTTP_PROXY: url,
+      HTTPS_PROXY: url,
+      npm_config_proxy: url,
+      npm_config_https_proxy: url,
+    }
+  } catch (err) {
+    log(sender, `读取系统代理失败：${err?.message ?? err}`)
+    return {}
   }
 }
 
@@ -498,11 +519,13 @@ async function install(options, sender) {
   await ensureApp(sender)
   const npm = npmPath()
   if (!npm) throw new Error('npm 不可用，请先下载 Node')
+  const proxy = await proxyEnvironment(sender)
   let installResult = null
   for (const registry of ['https://registry.npmjs.org', 'https://registry.npmmirror.com']) {
     installResult = await run(npm, ['install', '--omit=dev', '--no-audit', '--no-fund', '--registry', registry], {
       cwd: appDir,
       sender,
+      env: proxy,
     })
     if (installResult.ok) break
     log(sender, `npm 源失败，尝试下一个：${registry}`)
