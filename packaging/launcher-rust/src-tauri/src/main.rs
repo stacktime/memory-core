@@ -4,6 +4,19 @@ use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
+#[cfg(windows)]
+use std::os::windows::process::CommandExt;
+
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x08000000;
+
+fn hide_console(command: &mut Command) -> &mut Command {
+    #[cfg(windows)]
+    {
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    command
+}
 
 #[derive(Serialize)]
 struct Check {
@@ -42,7 +55,9 @@ fn local_app_data() -> PathBuf {
 }
 
 fn command_output(command: &str, args: &[&str]) -> Option<String> {
-    let output = Command::new(command)
+    let mut child = Command::new(command);
+    hide_console(&mut child);
+    let output = child
         .args(args)
         .output()
         .ok()?;
@@ -106,7 +121,9 @@ fn system_proxy(url: &str) -> String {
         "$p=[System.Net.WebRequest]::GetSystemWebProxy().GetProxy('{}'); if($p){{$p.AbsoluteUri}}",
         url.replace('\'', "")
     );
-    let output = Command::new("powershell.exe")
+    let mut powershell = Command::new("powershell.exe");
+    hide_console(&mut powershell);
+    let output = powershell
         .args(["-NoProfile", "-NonInteractive", "-Command", &script])
         .output();
     let Ok(output) = output else {
@@ -233,8 +250,8 @@ async fn test_download() -> DownloadTest {
 #[tauri::command]
 fn open_dsh() -> Result<(), String> {
     if cfg!(windows) {
-        Command::new("cmd")
-            .args(["/C", "start", "", "http://127.0.0.1:3079"])
+        Command::new("explorer.exe")
+            .arg("http://127.0.0.1:3079")
             .spawn()
             .map(|_| ())
             .map_err(|err| err.to_string())
