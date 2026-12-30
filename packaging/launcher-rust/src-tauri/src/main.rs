@@ -126,7 +126,7 @@ fn emit(app: &AppHandle, message: impl AsRef<str>) {
 }
 
 fn command_output(program: &str, args: &[&str]) -> Option<String> {
-    let mut child = Command::new(&program);
+    let mut child = Command::new(program);
     hide_console(&mut child);
     let output = child.args(args).output().ok()?;
     if !output.status.success() {
