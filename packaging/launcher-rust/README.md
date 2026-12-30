@@ -1,16 +1,18 @@
 # Memory Core Launcher Rust PoC
 
-Tauri 2 + Rust 的启动器验证版，**不替换现有 Electron 启动器**。
+Tauri 2 + Rust 的启动器迁移版，**暂不替换现有 Electron 启动器**。
 
 ## 验证范围
 
 - Tauri WebView2 窗口；
 - Rust 诊断 Node/DSH/core/服务/模型状态；
 - Windows 系统代理检测；
-- 用 Reqwest + 系统代理解析测试 GitHub 下载；
+- Node 下载、GitHub core/插件下载、npm 安装；
+- 配置端口/DB/token、启动/停止、自启动、卸载；
+- 独立模型下载；
 - `--no-bundle` 单 exe，Windows runner 构建。
 
-暂不包含：Node 下载、core 安装/卸载、插件安装、自启动、模型下载。跑通后再迁移。
+仍不包含：手动选择 dsh 文件、正式 WinHTTP 代理实现、签名/安装包。
 
 ## 构建
 
