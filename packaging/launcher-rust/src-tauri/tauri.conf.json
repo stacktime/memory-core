@@ -1,0 +1,25 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Memory Core Launcher Rust PoC",
+  "version": "0.1.0",
+  "identifier": "com.stacktime.memorycore.launcher.poc",
+  "build": {
+    "frontendDist": "../ui"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "title": "Memory Core Launcher · Rust PoC",
+        "width": 900,
+        "height": 680,
+        "minWidth": 760,
+        "minHeight": 560,
+        "backgroundColor": "#0b1220"
+      }
+    ]
+  },
+  "bundle": {
+    "active": false
+  }
+}
