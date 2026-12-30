@@ -71,7 +71,8 @@
       .checklist { display: flex; flex-direction: column; min-height: 0; }
       .checklist-head { display: flex; justify-content: space-between; align-items: center; flex: none; margin-bottom: 4px; }
       #checks { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: space-between; }
-      .check { display: grid; grid-template-columns: 18px 1fr auto; gap: 8px; align-items: center; padding: 4px 0; }
+      .check { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 4px 0; }
+      .check > div { min-width: 0; }
       .dot { width: 10px; height: 10px; border-radius: 50%; background: #64748b; margin-left: 2px; }
       .dot.ok { background: #22c55e; box-shadow: 0 0 8px rgba(34,197,94,.7); }
       .dot.warn { background: #f59e0b; }
