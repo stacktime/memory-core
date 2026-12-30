@@ -51,6 +51,8 @@ struct Diagnose {
 
 #[derive(Serialize)]
 struct DownloadTest {
+    name: String,
+    url: String,
     ok: bool,
     status: u16,
     bytes: usize,
@@ -694,11 +696,7 @@ async fn diagnose() -> Diagnose {
     checks.push(Check {
         id: "model".into(), title: "向量模型".into(),
         state: if model { "ok" } else { "optional" }.into(),
-        detail: if model {
-            format!("Qwen3-Embedding-0.6B：{}", model_dir().to_string_lossy())
-        } else {
-            "未下载 Qwen3-Embedding-0.6B；FTS 仍可用（可选）".into()
-        },
+        detail: if model { "已下载 Qwen3-Embedding-0.6B（601MB）".into() } else { "未下载；FTS 仍可用（可选）".into() },
         optional: true,
     });
     checks.push(Check {
@@ -736,20 +734,42 @@ async fn install_node_command(version: String, app: AppHandle) -> Result<(), Str
 }
 
 #[tauri::command]
-async fn test_download() -> DownloadTest {
-    let url = "https://raw.githubusercontent.com/stacktime/memory-core/main/README.md";
-    let proxy = system_proxy(url);
-    let client = match http_client(url) { Ok(client) => client, Err(err) => return DownloadTest { ok: false, status: 0, bytes: 0, proxy, error: err } };
-    match client.get(url).send().await {
-        Ok(response) => {
-            let status = response.status().as_u16();
-            match response.bytes().await {
-                Ok(bytes) => DownloadTest { ok: (200..300).contains(&status), status, bytes: bytes.len(), proxy, error: String::new() },
-                Err(err) => DownloadTest { ok: false, status, bytes: 0, proxy, error: err.to_string() },
+async fn test_download() -> Vec<DownloadTest> {
+    let codeload = format!("https://codeload.github.com/stacktime/memory-core/zip/refs/tags/v{SOURCE_VERSION}");
+    let endpoints = [
+        ("GitHub 仓库", "https://github.com/stacktime/memory-core"),
+        ("源码归档", codeload.as_str()),
+        ("README raw", "https://raw.githubusercontent.com/stacktime/memory-core/main/README.md"),
+    ];
+    let mut results = Vec::new();
+    for (name, url) in endpoints {
+        let proxy = system_proxy(url);
+        let client = match http_client(url) {
+            Ok(client) => client,
+            Err(err) => {
+                results.push(DownloadTest { name: name.into(), url: url.into(), ok: false, status: 0, bytes: 0, proxy, error: err });
+                continue;
             }
+        };
+        match client.get(url).send().await {
+            Ok(response) => {
+                let status = response.status().as_u16();
+                match response.bytes().await {
+                    Ok(bytes) => results.push(DownloadTest {
+                        name: name.into(), url: url.into(), ok: (200..300).contains(&status),
+                        status, bytes: bytes.len(), proxy, error: String::new(),
+                    }),
+                    Err(err) => results.push(DownloadTest {
+                        name: name.into(), url: url.into(), ok: false, status, bytes: 0, proxy, error: err.to_string(),
+                    }),
+                }
+            }
+            Err(err) => results.push(DownloadTest {
+                name: name.into(), url: url.into(), ok: false, status: 0, bytes: 0, proxy, error: err.to_string(),
+            }),
         }
-        Err(err) => DownloadTest { ok: false, status: 0, bytes: 0, proxy, error: err.to_string() },
     }
+    results
 }
 
 #[tauri::command]
