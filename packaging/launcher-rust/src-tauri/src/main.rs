@@ -136,6 +136,43 @@ fn command_output(program: &str, args: &[&str]) -> Option<String> {
     if text.is_empty() { None } else { Some(text) }
 }
 
+fn where_all(name: &str) -> Vec<PathBuf> {
+    let mut child = Command::new("where");
+    hide_console(&mut child);
+    let output = child.arg(name).output().ok();
+    let Some(output) = output else { return Vec::new() };
+    if !output.status.success() {
+        return Vec::new();
+    }
+    String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .map(|line| PathBuf::from(line.trim()))
+        .filter(|path| path.exists())
+        .collect()
+}
+
+fn normalize_program(path: &Path) -> PathBuf {
+    if path.extension().is_some() {
+        return path.to_path_buf();
+    }
+    for extension in ["cmd", "exe", "bat"] {
+        let candidate = path.with_extension(extension);
+        if candidate.exists() {
+            return candidate;
+        }
+    }
+    path.to_path_buf()
+}
+
+fn pick_windows_executable(paths: Vec<PathBuf>) -> Option<PathBuf> {
+    for path in &paths {
+        if matches!(path.extension().and_then(|value| value.to_str()), Some("exe" | "cmd" | "bat")) {
+            return Some(path.clone());
+        }
+    }
+    paths.into_iter().next().map(|path| normalize_program(&path))
+}
+
 fn parse_version(version: &str) -> Option<(u64, u64, u64)> {
     let clean = version.trim_start_matches('v');
     let parts: Vec<u64> = clean.split('.').filter_map(|x| x.parse().ok()).collect();
@@ -154,7 +191,7 @@ fn node_info() -> Option<(PathBuf, String)> {
             return Some((runtime_node(), version));
         }
     }
-    if let Some(path) = command_output("where", &["node"]).and_then(|text| text.lines().next().map(|line| PathBuf::from(line.trim()))) {
+    if let Some(path) = pick_windows_executable(where_all("node")) {
         if let Some(version) = command_output(path.to_string_lossy().as_ref(), &["--version"]) {
             return Some((path, version));
         }
@@ -172,7 +209,7 @@ fn npm_path() -> Option<PathBuf> {
     if runtime_npm().exists() {
         return Some(runtime_npm());
     }
-    command_output("where", &["npm"]).and_then(|text| text.lines().next().map(|line| PathBuf::from(line.trim())))
+    pick_windows_executable(where_all("npm"))
 }
 
 fn dsh_path() -> Option<String> {
@@ -197,7 +234,7 @@ fn dsh_path() -> Option<String> {
             return Some(candidate.to_string_lossy().to_string());
         }
     }
-    command_output("where", &["dsh"]).and_then(|text| text.lines().next().map(|line| line.trim().to_string()))
+    pick_windows_executable(where_all("dsh")).map(|path| path.to_string_lossy().to_string())
 }
 
 fn system_proxy(url: &str) -> String {
@@ -321,6 +358,8 @@ fn quote_win(value: &str) -> String {
 }
 
 fn run_hidden(program: &str, args: &[String], cwd: Option<&Path>, envs: &[(String, String)]) -> Result<(bool, String), String> {
+    let normalized = normalize_program(Path::new(program));
+    let program = normalized.to_string_lossy().to_string();
     let is_cmd = program.ends_with(".cmd") || program.ends_with(".bat");
     let mut command = if is_cmd {
         let mut cmd = Command::new(std::env::var("ComSpec").unwrap_or_else(|_| "cmd.exe".into()));
