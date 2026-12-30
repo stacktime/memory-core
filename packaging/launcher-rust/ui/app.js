@@ -4,6 +4,8 @@ const listen = window.__TAURI__?.event?.listen
 let state = null
 let busy = false
 let nodeVersion = '24.22.3'
+let testing = false
+let progressTimer = null
 
 const stamp = () => new Date().toLocaleTimeString('zh-CN', { hour12: false })
 const append = (text) => {
@@ -17,12 +19,54 @@ const progress = (text) => {
 }
 if (listen) {
   listen('launcher-log', (event) => append(event.payload))
+  listen('launcher-stage', (event) => {
+    $('progressLabel').textContent = event.payload
+    $('progressDetail').textContent = ''
+    $('progressBar').classList.add('indeterminate')
+  })
+  listen('launcher-progress', (event) => {
+    const data = event.payload
+    $('progressLabel').textContent = data.label || '下载中'
+    $('progressBar').classList.remove('indeterminate')
+    $('progressBar').style.width = `${Math.min(100, Number(data.percent) || 0)}%`
+    const mb = (value) => `${(Number(value) / 1024 / 1024).toFixed(1)}MB`
+    const speed = data.speed_bps ? `${(Number(data.speed_bps) / 1024 / 1024).toFixed(1)}MB/s` : ''
+    const eta = data.eta_secs ? `剩余 ${Math.ceil(Number(data.eta_secs))}s` : ''
+    $('progressDetail').textContent = data.total
+      ? `${mb(data.downloaded)} / ${mb(data.total)}${speed ? ` · ${speed}` : ''}${eta ? ` · ${eta}` : ''}`
+      : `${mb(data.downloaded)} · ${speed || '连接中'}`
+  })
+}
+
+const resetProgress = () => {
+  clearTimeout(progressTimer)
+  $('progressLabel').textContent = ''
+  $('progressDetail').textContent = ''
+  $('progressBar').classList.remove('indeterminate')
+  $('progressBar').style.width = '0%'
+}
+
+const showIndeterminate = (label) => {
+  clearTimeout(progressTimer)
+  $('progressLabel').textContent = label
+  $('progressDetail').textContent = ''
+  $('progressBar').classList.add('indeterminate')
 }
 
 const setBusy = (value) => {
   busy = value
-  for (const button of document.querySelectorAll('button')) button.disabled = value
+  for (const button of document.querySelectorAll('button')) {
+    if (button.id === 'cancelTest') continue
+    button.disabled = value
+  }
   setLogState(value ? '执行中…' : '就绪')
+  if (value) showIndeterminate('处理中…')
+  else {
+    $('progressBar').classList.remove('indeterminate')
+    $('progressBar').style.width = '100%'
+    $('progressLabel').textContent = '完成'
+    progressTimer = setTimeout(resetProgress, 1400)
+  }
 }
 
 const nodeSelect = () => {
@@ -86,6 +130,7 @@ const render = () => {
     const title = document.createElement('div')
     title.className = 'check-title'
     title.textContent = check.title
+    if (check.id === 'model' && state.modelPath) title.title = `下载路径：${state.modelPath}`
     if (check.optional) {
       const badge = document.createElement('span')
       badge.className = 'badge'
@@ -95,7 +140,7 @@ const render = () => {
     const detail = document.createElement('div')
     detail.className = 'check-detail'
     detail.textContent = check.detail
-    detail.title = check.detail
+    detail.title = check.id === 'model' ? (state.modelPath || check.detail) : check.detail
     content.append(title, detail)
     const action = document.createElement('div')
     action.className = 'check-action'
@@ -181,16 +226,25 @@ $('refresh').addEventListener('click', async () => {
 })
 $('repairAll').addEventListener('click', repairAll)
 $('test').addEventListener('click', async () => {
+  testing = true
+  $('cancelTest').hidden = false
   setBusy(true)
   try {
-    progress('测试 GitHub 连通性…')
+    progress('测试 GitHub 连通性（GitHub 仓库 / 源码归档 / raw）…')
+    showIndeterminate('测试 GitHub 连通性…')
     const result = await invoke('test_download')
     append(JSON.stringify(result, null, 2))
   } catch (err) {
     append(`测试失败：${err}`)
   } finally {
+    testing = false
+    $('cancelTest').hidden = true
     setBusy(false)
   }
+})
+$('cancelTest').addEventListener('click', async () => {
+  await invoke('cancel_test')
+  append('已请求取消当前测试；正在等待当前请求返回（最多约 15 秒）…')
 })
 $('checks').addEventListener('click', async (event) => {
   const button = event.target.closest('button[data-action]')
@@ -248,9 +302,31 @@ $('save').addEventListener('click', async () => {
   }
 })
 
-$('uninstall').addEventListener('click', async () => {
-  if (!window.confirm('卸载会停止服务，并删除程序、运行时和向量模型。继续？')) return
-  const removeData = window.confirm('是否同时删除数据？\n\n确定 = 删除数据库/配置/备份；取消 = 保留数据。')
+$('saveInstallRoot').addEventListener('click', async () => {
+  const path = $('installRoot').value.trim()
+  setBusy(true)
+  try {
+    progress(`保存安装目录：${path || '默认'}`)
+    await invoke('set_install_root_command', { path })
+    append('安装目录已保存，下次启动会读取该路径')
+  } catch (err) {
+    append(`保存安装目录失败：${err}`)
+  } finally {
+    setBusy(false)
+    await refresh()
+  }
+})
+
+$('uninstall').addEventListener('click', () => {
+  $('deleteData').checked = false
+  $('uninstallModal').hidden = false
+})
+$('cancelUninstall').addEventListener('click', () => {
+  $('uninstallModal').hidden = true
+})
+$('confirmUninstall').addEventListener('click', async () => {
+  const removeData = $('deleteData').checked
+  $('uninstallModal').hidden = true
   setBusy(true)
   try {
     progress(removeData ? '卸载服务并删除数据…' : '卸载服务，保留数据…')
