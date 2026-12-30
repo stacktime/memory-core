@@ -118,6 +118,10 @@
         overflow: hidden;
       }
       .log-head { display: flex; justify-content: space-between; align-items: center; flex: none; color: #94a3b8; font-size: 12px; }
+      .progress-track { flex: none; height: 4px; margin-top: 5px; overflow: hidden; border-radius: 4px; background: #1e293b; }
+      #progressBar { height: 100%; width: 0; background: #22c55e; transition: width .2s ease; }
+      #progressBar.indeterminate { width: 35%; animation: slide 1.1s ease-in-out infinite; }
+      @keyframes slide { 0% { margin-left: -35%; } 100% { margin-left: 100%; } }
       #log {
         flex: 1 1 auto;
         min-height: 0;
@@ -131,6 +135,13 @@
         .workspace { grid-template-columns: 1fr; }
         .settings { display: none; }
       }
+      .modal { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.6); }
+      .modal[hidden] { display: none; }
+      .modal-box { width: 360px; padding: 18px; border: 1px solid #334155; border-radius: 12px; background: #0f172a; }
+      .modal-box h3 { margin: 0 0 10px; font-size: 15px; }
+      .modal-box p { color: #94a3b8; font-size: 12px; line-height: 1.55; }
+      .modal-box label { display: flex; align-items: center; gap: 7px; font-size: 13px; color: #e2e8f0; margin: 12px 0; }
+      .modal-box input[type="checkbox"] { width: auto; }
     </style>
   </head>
   <body>
@@ -142,6 +153,7 @@
           <button class="primary" id="repairAll">一键修复必需项</button>
           <button id="refresh">重新检查</button>
           <button id="test">测试 GitHub 连通性</button>
+          <button id="cancelTest" class="ghost" hidden>取消测试</button>
         </div>
       </section>
 
@@ -159,13 +171,14 @@
             <label>端口<input id="port" type="number" value="7801" /></label>
             <label>数据库路径<input id="dbPath" placeholder="默认 app/data/memory.db" /></label>
             <label>令牌<input id="token" placeholder="留空保持不变" /></label>
-            <label>安装目录<input id="installRoot" disabled /></label>
+            <label>安装目录<input id="installRoot" placeholder="默认 %LOCALAPPDATA%\\MemoryCore" /></label>
           </div>
           <div class="actions">
+            <button id="saveInstallRoot">保存安装目录</button>
             <button id="save">保存配置并检查</button>
           </div>
           <div class="actions">
-            <button id="uninstall" class="ghost">卸载服务（保留数据）</button>
+            <button id="uninstall" class="ghost">卸载服务</button>
           </div>
           <div class="hint">模型在体检列表中单独下载；缺失时服务自动走 FTS。</div>
         </aside>
@@ -176,9 +189,22 @@
           <span>操作日志（固定显示）</span>
           <span id="logState">就绪</span>
         </div>
+        <div class="progress-track" id="progressTrack"><div id="progressBar"></div></div>
+        <div class="log-head" style="margin-top:4px"><span id="progressLabel"></span><span id="progressDetail"></span></div>
         <pre id="log">等待操作…</pre>
       </section>
     </main>
+    <div class="modal" id="uninstallModal" hidden>
+      <div class="modal-box">
+        <h3>卸载 Memory Core 服务</h3>
+        <p>将停止服务，并删除程序、运行时和向量模型。是否同时删除数据？</p>
+        <label><input id="deleteData" type="checkbox" />同时删除数据库、配置和备份</label>
+        <div class="actions">
+          <button class="primary" id="confirmUninstall">确认卸载</button>
+          <button id="cancelUninstall" class="ghost">取消</button>
+        </div>
+      </div>
+    </div>
     <script src="app.js"></script>
   </body>
 </html>
