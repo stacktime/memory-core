@@ -674,9 +674,9 @@ async fn diagnose() -> Diagnose {
         optional: false,
     });
     checks.push(Check {
-        id: "dsh".into(), title: "DSH 桥接".into(),
+        id: "dsh".into(), title: "Agent 平台桥接".into(),
         state: if dsh.is_some() { "ok" } else { "warn" }.into(),
-        detail: dsh.clone().unwrap_or_else(|| "未找到 dsh；核心仍可单独运行".into()),
+        detail: dsh.clone().map(|path| format!("已发现：{}", path)).unwrap_or_else(|| "未发现已支持的 Agent 平台（当前支持 DSH）；核心仍可单独运行".into()),
         optional: false,
     });
     checks.push(Check {
@@ -838,16 +838,6 @@ async fn uninstall_command(remove_data: bool) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn open_dsh() -> Result<(), String> {
-    if cfg!(windows) {
-        let mut command = Command::new("explorer.exe");
-        command.arg("http://127.0.0.1:3079");
-        command.spawn().map(|_| ()).map_err(|err| err.to_string())
-    } else {
-        Err("PoC 目前只做 Windows".to_string())
-    }
-}
-
 fn main() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
@@ -860,7 +850,6 @@ fn main() {
             download_model_command,
             set_autostart_command,
             uninstall_command,
-            open_dsh,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Memory Core Launcher Rust PoC");
