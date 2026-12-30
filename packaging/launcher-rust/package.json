@@ -1,0 +1,13 @@
+{
+  "name": "memory-core-launcher-rust-poc",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Tauri/Rust proof of concept for the Memory Core launcher",
+  "scripts": {
+    "tauri": "tauri",
+    "build": "tauri build --no-bundle"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.0.0"
+  }
+}
