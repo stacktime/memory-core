@@ -61,8 +61,8 @@ const render = () => {
   readiness.classList.toggle('blocked', !state.ready)
   if (state.ready) {
     if (state.warnings) {
-      $('summary').textContent = '核心就绪，但 DSH 桥接未完成'
-      $('summaryDetail').textContent = `核心运行中，系统代理 ${state.proxy || 'DIRECT'}；DSH 桥接未安装，不会自动采集/注入。`
+      $('summary').textContent = '核心就绪，但 Agent 平台桥接未完成'
+      $('summaryDetail').textContent = `核心运行中，系统代理 ${state.proxy || 'DIRECT'}；未发现已支持的 Agent 平台，不会自动采集/注入。`
     } else {
       $('summary').textContent = '全部就绪，可以开始使用'
       $('summaryDetail').textContent = `核心运行中：http://127.0.0.1:${state.port}；系统代理 ${state.proxy || 'DIRECT'}`
@@ -172,7 +172,7 @@ $('repairAll').addEventListener('click', repairAll)
 $('test').addEventListener('click', async () => {
   setBusy(true)
   try {
-    progress('测试 GitHub 下载…')
+    progress('测试 GitHub 连通性…')
     const result = await invoke('test_download')
     append(JSON.stringify(result, null, 2))
   } catch (err) {
@@ -181,11 +181,6 @@ $('test').addEventListener('click', async () => {
     setBusy(false)
   }
 })
-$('openDsh').addEventListener('click', async () => {
-  progress('打开 DSH…')
-  try { await invoke('open_dsh') } catch (err) { append(`打开失败：${err}`) }
-})
-
 $('checks').addEventListener('click', async (event) => {
   const button = event.target.closest('button[data-action]')
   if (!button || busy) return
@@ -197,7 +192,7 @@ $('checks').addEventListener('click', async (event) => {
       progress(`${title}：下载/切换 Node ${nodeVersion}…`)
       await invoke('install_node_command', { version: nodeVersion })
     } else if (action === 'dsh') {
-      progress('重新扫描 DSH…')
+      progress('重新扫描 Agent 平台…')
     } else if (action === 'core') {
       await runInstall()
     } else if (action === 'service') {
