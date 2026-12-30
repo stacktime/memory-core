@@ -1,22 +1,27 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use serde::Serialize;
+use futures_util::StreamExt;
+use reqwest::Client;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::fs::{self, File, OpenOptions};
+use std::io::{copy, Write};
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::time::Duration;
+use tauri::{AppHandle, Emitter};
+use uuid::Uuid;
+use zip::ZipArchive;
+
 #[cfg(windows)]
 use std::os::windows::process::CommandExt;
 
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x08000000;
 
-fn hide_console(command: &mut Command) -> &mut Command {
-    #[cfg(windows)]
-    {
-        command.creation_flags(CREATE_NO_WINDOW);
-    }
-    command
-}
+const SOURCE_VERSION: &str = "0.3.22";
+const NODE_MIN_24: (u64, u64, u64) = (24, 22, 3);
+const NODE_MIN_26: (u64, u64, u64) = (26, 13, 1);
 
 #[derive(Serialize)]
 struct Check {
@@ -28,11 +33,20 @@ struct Check {
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 struct Diagnose {
     ready: bool,
     warnings: usize,
     checks: Vec<Check>,
     proxy: String,
+    port: u16,
+    db_path: String,
+    autostart: bool,
+    install_root: String,
+    model_path: String,
+    node_version: String,
+    node_supported: bool,
+    dsh: String,
 }
 
 #[derive(Serialize)]
@@ -42,6 +56,15 @@ struct DownloadTest {
     bytes: usize,
     proxy: String,
     error: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct InstallOptions {
+    port: u16,
+    db_path: String,
+    token: String,
+    node_version: String,
 }
 
 fn home() -> PathBuf {
@@ -54,13 +77,58 @@ fn local_app_data() -> PathBuf {
         .unwrap_or_else(|| home().join("AppData").join("Local"))
 }
 
-fn command_output(command: &str, args: &[&str]) -> Option<String> {
-    let mut child = Command::new(command);
+fn root_dir() -> PathBuf {
+    local_app_data().join("MemoryCore")
+}
+
+fn app_dir() -> PathBuf {
+    root_dir().join("app")
+}
+
+fn runtime_dir() -> PathBuf {
+    root_dir().join("runtime")
+}
+
+fn runtime_node() -> PathBuf {
+    runtime_dir().join("node.exe")
+}
+
+fn runtime_npm() -> PathBuf {
+    runtime_dir().join("npm.cmd")
+}
+
+fn model_dir() -> PathBuf {
+    root_dir().join("models").join("qwen3-embedding-0.6b")
+}
+
+fn autostart_file() -> PathBuf {
+    std::env::var_os("APPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home().join("AppData").join("Roaming"))
+        .join("Microsoft")
+        .join("Windows")
+        .join("Start Menu")
+        .join("Programs")
+        .join("Startup")
+        .join("memory-core.vbs")
+}
+
+fn hide_console(command: &mut Command) -> &mut Command {
+    #[cfg(windows)]
+    {
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    command
+}
+
+fn emit(app: &AppHandle, message: impl AsRef<str>) {
+    let _ = app.emit("launcher-log", message.as_ref().to_string());
+}
+
+fn command_output(program: &str, args: &[&str]) -> Option<String> {
+    let mut child = Command::new(program);
     hide_console(&mut child);
-    let output = child
-        .args(args)
-        .output()
-        .ok()?;
+    let output = child.args(args).output().ok()?;
     if !output.status.success() {
         return None;
     }
@@ -68,49 +136,68 @@ fn command_output(command: &str, args: &[&str]) -> Option<String> {
     if text.is_empty() { None } else { Some(text) }
 }
 
-fn node_version() -> Option<String> {
-    if let Some(version) = command_output("node", &["--version"]) {
-        return Some(version);
+fn parse_version(version: &str) -> Option<(u64, u64, u64)> {
+    let clean = version.trim_start_matches('v');
+    let parts: Vec<u64> = clean.split('.').filter_map(|x| x.parse().ok()).collect();
+    if parts.len() < 3 { None } else { Some((parts[0], parts[1], parts[2])) }
+}
+
+fn supported_node(version: &str) -> bool {
+    let Some((major, minor, patch)) = parse_version(version) else { return false };
+    (major == NODE_MIN_24.0 && (minor > 22 || (minor == 22 && patch >= 3)))
+        || (major == NODE_MIN_26.0 && (minor > 13 || (minor == 13 && patch >= 1)))
+}
+
+fn node_info() -> Option<(PathBuf, String)> {
+    if runtime_node().exists() {
+        if let Some(version) = command_output(runtime_node().to_string_lossy().as_ref(), &["--version"]) {
+            return Some((runtime_node(), version));
+        }
+    }
+    if let Some(path) = command_output("where", &["node"]).and_then(|text| text.lines().next().map(|line| PathBuf::from(line.trim()))) {
+        if let Some(version) = command_output(path.to_string_lossy().as_ref(), &["--version"]) {
+            return Some((path, version));
+        }
     }
     let bundled = PathBuf::from(r"C:\Program Files\nodejs\node.exe");
     if bundled.exists() {
-        return command_output(bundled.to_str()?, &["--version"]);
+        if let Some(version) = command_output(bundled.to_string_lossy().as_ref(), &["--version"]) {
+            return Some((bundled, version));
+        }
     }
     None
 }
 
-fn supported_node(version: &str) -> bool {
-    let clean = version.trim_start_matches('v');
-    let parts: Vec<u32> = clean.split('.').filter_map(|x| x.parse().ok()).collect();
-    if parts.len() < 3 {
-        return false;
+fn npm_path() -> Option<PathBuf> {
+    if runtime_npm().exists() {
+        return Some(runtime_npm());
     }
-    (parts[0] == 24 && (parts[1] > 22 || (parts[1] == 22 && parts[2] >= 3)))
-        || (parts[0] == 26 && (parts[1] > 13 || (parts[1] == 13 && parts[2] >= 1)))
+    command_output("where", &["npm"]).and_then(|text| text.lines().next().map(|line| PathBuf::from(line.trim())))
 }
 
 fn dsh_path() -> Option<String> {
+    if let Some(path) = std::env::var_os("DSH_BIN").map(PathBuf::from) {
+        if path.exists() {
+            return Some(path.to_string_lossy().to_string());
+        }
+    }
     let appdata = std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_else(|| home().join("AppData").join("Roaming"));
     let candidates = [
         appdata.join("npm").join("dsh.cmd"),
         PathBuf::from(r"C:\Program Files\nodejs\dsh.cmd"),
         local_app_data().join("pnpm").join("dsh.cmd"),
+        local_app_data().join("Volta").join("bin").join("dsh.exe"),
         home().join(".volta").join("bin").join("dsh.exe"),
+        home().join("scoop").join("shims").join("dsh.cmd"),
+        PathBuf::from(r"C:\ProgramData\chocolatey\bin\dsh.exe"),
+        local_app_data().join("Microsoft").join("WinGet").join("Links").join("dsh.exe"),
     ];
     for candidate in candidates {
         if candidate.exists() {
             return Some(candidate.to_string_lossy().to_string());
         }
     }
-    command_output("where", &["dsh"])
-        .and_then(|text| text.lines().next().map(|line| line.trim().to_string()))
-}
-
-fn model_path() -> PathBuf {
-    local_app_data()
-        .join("MemoryCore")
-        .join("models")
-        .join("qwen3-embedding-0.6b")
+    command_output("where", &["dsh"]).and_then(|text| text.lines().next().map(|line| line.trim().to_string()))
 }
 
 fn system_proxy(url: &str) -> String {
@@ -126,9 +213,7 @@ fn system_proxy(url: &str) -> String {
     let output = powershell
         .args(["-NoProfile", "-NonInteractive", "-Command", &script])
         .output();
-    let Ok(output) = output else {
-        return "代理检测失败".to_string();
-    };
+    let Ok(output) = output else { return "代理检测失败".to_string() };
     let proxy = String::from_utf8_lossy(&output.stdout).trim().to_string();
     if proxy.is_empty() || proxy == url || proxy.starts_with(url) {
         "DIRECT".to_string()
@@ -146,66 +231,428 @@ fn proxy_for(url: &str) -> Option<String> {
     }
 }
 
+fn proxy_env(url: &str) -> Vec<(String, String)> {
+    match proxy_for(url) {
+        Some(proxy) => vec![
+            ("HTTP_PROXY".into(), proxy.clone()),
+            ("HTTPS_PROXY".into(), proxy.clone()),
+            ("npm_config_proxy".into(), proxy.clone()),
+            ("npm_config_https_proxy".into(), proxy),
+        ],
+        None => Vec::new(),
+    }
+}
+
+fn http_client(url: &str) -> Result<Client, String> {
+    let mut builder = Client::builder().timeout(Duration::from_secs(600));
+    if let Some(proxy) = proxy_for(url) {
+        builder = builder.proxy(reqwest::Proxy::all(&proxy).map_err(|err| err.to_string())?);
+    }
+    builder.build().map_err(|err| err.to_string())
+}
+
+async fn download(url: &str, target: &Path, app: &AppHandle) -> Result<(), String> {
+    fs::create_dir_all(target.parent().ok_or("目标目录无效")?).map_err(|err| err.to_string())?;
+    for attempt in 1..=3 {
+        let temp = target.with_extension("part");
+        emit(app, format!("下载 {}", url));
+        let client = http_client(url)?;
+        let result = async {
+            let response = client.get(url).send().await.map_err(|err| err.to_string())?;
+            if !response.status().is_success() {
+                return Err(format!("HTTP {}", response.status()));
+            }
+            let mut file = File::create(&temp).map_err(|err| err.to_string())?;
+            let mut stream = response.bytes_stream();
+            while let Some(chunk) = stream.next().await {
+                let chunk = chunk.map_err(|err| err.to_string())?;
+                file.write_all(&chunk).map_err(|err| err.to_string())?;
+            }
+            fs::rename(&temp, target).map_err(|err| err.to_string())
+        }.await;
+        match result {
+            Ok(()) => return Ok(()),
+            Err(err) => {
+                let _ = fs::remove_file(&temp);
+                if attempt == 3 {
+                    return Err(err);
+                }
+                emit(app, format!("下载中断，重试 {}/3（{}）", attempt, err));
+            }
+        }
+    }
+    Err("下载失败".into())
+}
+
+fn extract_zip(path: &Path, dest: &Path, strip_first: bool) -> Result<(), String> {
+    let file = File::open(path).map_err(|err| err.to_string())?;
+    let mut archive = ZipArchive::new(file).map_err(|err| err.to_string())?;
+    for index in 0..archive.len() {
+        let mut entry = archive.by_index(index).map_err(|err| err.to_string())?;
+        let Some(name) = entry.enclosed_name() else { continue };
+        let relative = if strip_first {
+            name.components().skip(1).collect::<PathBuf>()
+        } else {
+            name.to_path_buf()
+        };
+        if relative.as_os_str().is_empty() {
+            continue;
+        }
+        let target = dest.join(relative);
+        if entry.is_dir() {
+            fs::create_dir_all(&target).map_err(|err| err.to_string())?;
+            continue;
+        }
+        if let Some(parent) = target.parent() {
+            fs::create_dir_all(parent).map_err(|err| err.to_string())?;
+        }
+        let mut output = File::create(&target).map_err(|err| err.to_string())?;
+        copy(&mut entry, &mut output).map_err(|err| err.to_string())?;
+    }
+    Ok(())
+}
+
+fn quote_win(value: &str) -> String {
+    if value.contains(' ') || value.contains('"') {
+        format!("\"{}\"", value.replace('"', "\"\""))
+    } else {
+        value.to_string()
+    }
+}
+
+fn run_hidden(program: &str, args: &[String], cwd: Option<&Path>, envs: &[(String, String)]) -> Result<(bool, String), String> {
+    let is_cmd = program.ends_with(".cmd") || program.ends_with(".bat");
+    let mut command = if is_cmd {
+        let mut cmd = Command::new(std::env::var("ComSpec").unwrap_or_else(|_| "cmd.exe".into()));
+        hide_console(&mut cmd);
+        let line = std::iter::once(program.to_string())
+            .chain(args.iter().cloned())
+            .map(|item| quote_win(&item))
+            .collect::<Vec<_>>()
+            .join(" ");
+        cmd.args(["/d", "/s", "/c", line.as_str()]);
+        cmd
+    } else {
+        let mut cmd = Command::new(program);
+        hide_console(&mut cmd);
+        cmd.args(args);
+        cmd
+    };
+    if let Some(cwd) = cwd {
+        command.current_dir(cwd);
+    }
+    for (key, value) in envs {
+        command.env(key, value);
+    }
+    let output = command.output().map_err(|err| err.to_string())?;
+    let text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    Ok((output.status.success(), text))
+}
+
 async fn health() -> bool {
-    let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(2))
-        .build()
-        .ok();
-    let Some(client) = client else { return false };
+    let Ok(client) = Client::builder().timeout(Duration::from_secs(2)).build() else { return false };
     match client.get("http://127.0.0.1:7801/v1/health").send().await {
         Ok(response) => response.status().is_success(),
         Err(_) => false,
     }
 }
 
-#[tauri::command]
-async fn diagnose() -> Diagnose {
-    let root = local_app_data().join("MemoryCore");
-    let app_dir = root.join("app");
-    let node = node_version();
-    let dsh = dsh_path();
-    let installed = app_dir.join("bin").join("install.mjs").exists();
-    let running = health().await;
-    let model = model_path().join("onnx").join("model_quantized.onnx").exists();
-    let proxy = system_proxy("https://github.com");
+async fn wait_health(port: u16) -> bool {
+    let Ok(client) = Client::builder().timeout(Duration::from_secs(2)).build() else { return false };
+    for _ in 0..40 {
+        if let Ok(response) = client.get(format!("http://127.0.0.1:{}/v1/health", port)).send().await {
+            if response.status().is_success() {
+                return true;
+            }
+        }
+        tokio::time::sleep(Duration::from_millis(500)).await;
+    }
+    false
+}
 
+fn existing_config() -> Value {
+    fs::read_to_string(app_dir().join("config").join("local.json"))
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_else(|| json!({}))
+}
+
+fn write_config(options: &InstallOptions) -> String {
+    let mut config = existing_config();
+    let existing_token = config.pointer("/server/token").and_then(Value::as_str).unwrap_or("");
+    let token = if options.token.trim().is_empty() {
+        if existing_token.is_empty() { Uuid::new_v4().simple().to_string() } else { existing_token.to_string() }
+    } else {
+        options.token.trim().to_string()
+    };
+    config["server"] = json!({
+        "host": "127.0.0.1",
+        "port": options.port,
+        "token": token,
+    });
+    config["embedding"] = json!({
+        "localModelPath": model_dir().to_string_lossy(),
+    });
+    if !options.db_path.trim().is_empty() {
+        config["db"] = json!({ "path": options.db_path.trim() });
+    }
+    let path = app_dir().join("config").join("local.json");
+    if let Some(parent) = path.parent() {
+        let _ = fs::create_dir_all(parent);
+    }
+    let _ = fs::write(&path, format!("{}\n", serde_json::to_string_pretty(&config).unwrap_or_default()));
+    token
+}
+
+fn stop_service() {
+    let pid_path = app_dir().join("data").join("supervisor.pid");
+    if let Ok(text) = fs::read_to_string(pid_path) {
+        if let Ok(pid) = text.trim().parse::<u32>() {
+            let _ = run_hidden("taskkill", &["/PID".into(), pid.to_string(), "/T".into(), "/F".into()], None, &[]);
+        }
+    }
+}
+
+fn start_service() -> Result<(), String> {
+    fs::create_dir_all(root_dir()).map_err(|err| err.to_string())?;
+    let log = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(root_dir().join("launcher-service.log"))
+        .map_err(|err| err.to_string())?;
+    let mut command = Command::new(runtime_node());
+    hide_console(&mut command);
+    command
+        .arg(app_dir().join("bin").join("supervise.mjs"))
+        .current_dir(app_dir())
+        .stdin(Stdio::null())
+        .stdout(Stdio::from(log.try_clone().map_err(|err| err.to_string())?))
+        .stderr(Stdio::from(log));
+    command.spawn().map(|_| ()).map_err(|err| err.to_string())
+}
+
+fn set_autostart(enabled: bool) -> Result<(), String> {
+    let file = autostart_file();
+    if !enabled {
+        let _ = fs::remove_file(file);
+        return Ok(());
+    }
+    if let Some(parent) = file.parent() {
+        fs::create_dir_all(parent).map_err(|err| err.to_string())?;
+    }
+    let vbs = format!(
+        "Set sh = CreateObject(\"WScript.Shell\")\r\nsh.Run \"\"\"{}\"\" \"\"{}\"\"\", 0, False\r\n",
+        runtime_node().to_string_lossy(),
+        app_dir().join("bin").join("supervise.mjs").to_string_lossy()
+    );
+    fs::write(file, vbs).map_err(|err| err.to_string())
+}
+
+async fn ensure_node(app: &AppHandle) -> Result<(), String> {
+    if let Some((path, version)) = node_info() {
+        if supported_node(&version) {
+            if !runtime_node().exists() {
+                fs::create_dir_all(runtime_dir()).map_err(|err| err.to_string())?;
+                fs::copy(path, runtime_node()).map_err(|err| err.to_string())?;
+            }
+            emit(app, format!("Node {} 可用", version));
+            return Ok(());
+        }
+    }
+    Err("没有可用 Node。请先下载 Node 24.22.3（推荐）或 26.13.1。".into())
+}
+
+async fn install_node(version: String, app: AppHandle) -> Result<(), String> {
+    if !version.chars().all(|ch| ch.is_ascii_digit() || ch == '.') {
+        return Err("Node 版本格式无效".into());
+    }
+    let temp_zip = root_dir().join(".node-download.zip");
+    let temp_dir = root_dir().join(".node-extract");
+    let bases = [
+        format!("https://nodejs.org/dist/v{version}"),
+        format!("https://npmmirror.com/mirrors/node/v{version}"),
+    ];
+    let mut last_error = String::new();
+    for base in bases {
+        let url = format!("{base}/node-v{version}-win-x64.zip");
+        match download(&url, &temp_zip, &app).await {
+            Ok(()) => { last_error.clear(); break; }
+            Err(err) => {
+                last_error = err;
+                emit(&app, "Node 源失败，尝试镜像");
+            }
+        }
+    }
+    if !last_error.is_empty() {
+        return Err(last_error);
+    }
+    let _ = fs::remove_dir_all(&temp_dir);
+    extract_zip(&temp_zip, &temp_dir, false)?;
+    let root = fs::read_dir(&temp_dir)
+        .map_err(|err| err.to_string())?
+        .filter_map(Result::ok)
+        .find(|entry| entry.path().is_dir())
+        .map(|entry| entry.path())
+        .ok_or("Node zip 结构异常")?;
+    let _ = fs::remove_dir_all(runtime_dir());
+    fs::rename(root, runtime_dir()).map_err(|err| err.to_string())?;
+    let _ = fs::remove_file(temp_zip);
+    let _ = fs::remove_dir_all(temp_dir);
+    emit(&app, format!("Node {} 已安装", version));
+    Ok(())
+}
+
+async fn ensure_app(app: &AppHandle) -> Result<(), String> {
+    let marker = app_dir().join(".service-version");
+    if app_dir().join("bin").join("install.mjs").exists()
+        && fs::read_to_string(&marker).map(|text| text.trim() == SOURCE_VERSION).unwrap_or(false)
+    {
+        return Ok(());
+    }
+    let preserve = root_dir().join(".preserve");
+    let _ = fs::remove_dir_all(&preserve);
+    if app_dir().join("data").exists() {
+        fs::create_dir_all(&preserve).map_err(|err| err.to_string())?;
+        fs::rename(app_dir().join("data"), preserve.join("data")).map_err(|err| err.to_string())?;
+    }
+    if app_dir().join("config").join("local.json").exists() {
+        fs::create_dir_all(&preserve).map_err(|err| err.to_string())?;
+        fs::rename(app_dir().join("config").join("local.json"), preserve.join("local.json")).map_err(|err| err.to_string())?;
+    }
+    let _ = fs::remove_dir_all(app_dir());
+    fs::create_dir_all(app_dir()).map_err(|err| err.to_string())?;
+    let temp_zip = root_dir().join(".service.zip");
+    let urls = [
+        format!("https://codeload.github.com/stacktime/memory-core/zip/refs/tags/v{SOURCE_VERSION}"),
+        format!("https://github.com/stacktime/memory-core/archive/refs/tags/v{SOURCE_VERSION}.zip"),
+    ];
+    let mut last_error = String::new();
+    for url in urls {
+        match download(&url, &temp_zip, app).await {
+            Ok(()) => { last_error.clear(); break; }
+            Err(err) => {
+                last_error = err;
+                emit(app, "GitHub 源码源失败，尝试下一个");
+            }
+        }
+    }
+    if !last_error.is_empty() {
+        return Err(last_error);
+    }
+    extract_zip(&temp_zip, &app_dir(), true)?;
+    if preserve.join("data").exists() {
+        let _ = fs::remove_dir_all(app_dir().join("data"));
+        fs::rename(preserve.join("data"), app_dir().join("data")).map_err(|err| err.to_string())?;
+    }
+    if preserve.join("local.json").exists() {
+        fs::create_dir_all(app_dir().join("config")).map_err(|err| err.to_string())?;
+        fs::rename(preserve.join("local.json"), app_dir().join("config").join("local.json")).map_err(|err| err.to_string())?;
+    }
+    let _ = fs::remove_dir_all(&preserve);
+    let _ = fs::write(&marker, format!("{}\n", SOURCE_VERSION));
+    let plugin_dir = app_dir().join("adapters").join("dsh").join("plugin");
+    fs::create_dir_all(&plugin_dir).map_err(|err| err.to_string())?;
+    download(
+        &format!("https://github.com/stacktime/memory-core/releases/download/v{SOURCE_VERSION}/dsh-memory-core-{SOURCE_VERSION}.tgz"),
+        &plugin_dir.join(format!("dsh-memory-core-{SOURCE_VERSION}.tgz")),
+        app,
+    ).await?;
+    let _ = fs::remove_file(temp_zip);
+    emit(app, "core 源码和插件已下载");
+    Ok(())
+}
+
+async fn download_model(app: &AppHandle) -> Result<(), String> {
+    let files = [
+        "config.json",
+        "tokenizer.json",
+        "tokenizer_config.json",
+        "special_tokens_map.json",
+        "added_tokens.json",
+        "vocab.json",
+        "merges.txt",
+        "onnx/model_quantized.onnx",
+    ];
+    let bases = [
+        "https://hf-mirror.com/onnx-community/Qwen3-Embedding-0.6B-ONNX/resolve/main",
+        "https://huggingface.co/onnx-community/Qwen3-Embedding-0.6B-ONNX/resolve/main",
+    ];
+    for file in files {
+        let target = model_dir().join(file);
+        if target.exists() {
+            continue;
+        }
+        let mut last_error = String::new();
+        for base in bases {
+            match download(&format!("{base}/{file}"), &target, app).await {
+                Ok(()) => { last_error.clear(); break; }
+                Err(err) => {
+                    last_error = err;
+                    emit(app, "模型源失败，尝试镜像");
+                }
+            }
+        }
+        if !last_error.is_empty() {
+            return Err(last_error);
+        }
+    }
+    Ok(())
+}
+
+async fn diagnose() -> Diagnose {
+    let node = node_info();
+    let dsh = dsh_path();
+    let installed = app_dir().join("bin").join("install.mjs").exists();
+    let config = existing_config();
+    let port = config.pointer("/server/port").and_then(Value::as_u64).unwrap_or(7801) as u16;
+    let db_path = config.pointer("/db/path").and_then(Value::as_str).unwrap_or("").to_string();
+    let autostart = autostart_file().exists();
+    let running = health().await;
+    let model = model_dir().join("onnx").join("model_quantized.onnx").exists();
+    let proxy = system_proxy("https://github.com");
+    let node_version = node.as_ref().map(|(_, version)| version.clone()).unwrap_or_default();
+    let node_supported = node.as_ref().map(|(_, version)| supported_node(version)).unwrap_or(false);
     let mut checks = Vec::new();
     checks.push(Check {
-        id: "node".into(),
-        title: "Node.js 运行时".into(),
-        state: if node.as_deref().is_some_and(supported_node) { "ok" } else { "bad" }.into(),
-        detail: node.clone().unwrap_or_else(|| "未找到；需要 24.22.3+ 或 26.13.1+".into()),
+        id: "node".into(), title: "Node.js 运行时".into(),
+        state: if node_supported { "ok" } else { "bad" }.into(),
+        detail: if node_version.is_empty() { "未找到；需要 24.22.3+ 或 26.13.1+".into() } else { format!("{}（{}）", node_version, if node_supported { "满足要求" } else { "版本过低" }) },
         optional: false,
     });
     checks.push(Check {
-        id: "dsh".into(),
-        title: "DSH 桥接".into(),
+        id: "dsh".into(), title: "DSH 桥接".into(),
         state: if dsh.is_some() { "ok" } else { "warn" }.into(),
         detail: dsh.clone().unwrap_or_else(|| "未找到 dsh；核心仍可单独运行".into()),
         optional: false,
     });
     checks.push(Check {
-        id: "core".into(),
-        title: "Memory Core 服务".into(),
+        id: "core".into(), title: "Memory Core 服务".into(),
         state: if installed { "ok" } else { "bad" }.into(),
-        detail: if installed { app_dir.to_string_lossy().to_string() } else { "尚未安装（PoC 暂不执行安装）".into() },
+        detail: if installed { app_dir().to_string_lossy().to_string() } else { "尚未安装".into() },
         optional: false,
     });
     checks.push(Check {
-        id: "service".into(),
-        title: "服务运行状态".into(),
+        id: "service".into(), title: "服务运行状态".into(),
         state: if running { "ok" } else if installed { "warn" } else { "bad" }.into(),
-        detail: if running { "运行中：http://127.0.0.1:7801".into() } else { "健康检查失败或未启动".into() },
+        detail: if running { format!("运行中：http://127.0.0.1:{port}") } else { "健康检查失败或未启动".into() },
         optional: false,
     });
     checks.push(Check {
-        id: "model".into(),
-        title: "Qwen3 模型".into(),
+        id: "model".into(), title: "Qwen3 模型".into(),
         state: if model { "ok" } else { "optional" }.into(),
-        detail: if model { model_path().to_string_lossy().to_string() } else { "未下载；FTS 仍可用（可选）".into() },
+        detail: if model { model_dir().to_string_lossy().to_string() } else { "未下载；FTS 仍可用（可选）".into() },
         optional: true,
     });
-
+    checks.push(Check {
+        id: "autostart".into(), title: "Windows 登录自启动".into(),
+        state: if autostart { "ok" } else { "optional" }.into(),
+        detail: if autostart { "已开启".into() } else { "未开启（可选）".into() },
+        optional: true,
+    });
     let warnings = checks.iter().filter(|check| !check.optional && check.state == "warn").count();
     let blocking = checks.iter().filter(|check| !check.optional && check.state == "bad").count();
     Diagnose {
@@ -213,48 +660,137 @@ async fn diagnose() -> Diagnose {
         warnings,
         checks,
         proxy,
+        port,
+        db_path,
+        autostart,
+        install_root: root_dir().to_string_lossy().to_string(),
+        model_path: model_dir().to_string_lossy().to_string(),
+        node_version,
+        node_supported,
+        dsh: dsh.unwrap_or_default(),
     }
+}
+
+#[tauri::command]
+async fn diagnose_command() -> Diagnose {
+    diagnose().await
+}
+
+#[tauri::command]
+async fn install_node_command(version: String, app: AppHandle) -> Result<(), String> {
+    install_node(version, app).await
 }
 
 #[tauri::command]
 async fn test_download() -> DownloadTest {
     let url = "https://raw.githubusercontent.com/stacktime/memory-core/main/README.md";
     let proxy = system_proxy(url);
-    let mut builder = reqwest::Client::builder().timeout(Duration::from_secs(30));
-    if let Some(proxy_url) = proxy_for(url) {
-        if let Ok(proxy) = reqwest::Proxy::all(&proxy_url) {
-            builder = builder.proxy(proxy);
-        }
-    }
-    let client = match builder.build() {
-        Ok(client) => client,
-        Err(err) => {
-            return DownloadTest { ok: false, status: 0, bytes: 0, proxy, error: err.to_string() };
-        }
-    };
+    let client = match http_client(url) { Ok(client) => client, Err(err) => return DownloadTest { ok: false, status: 0, bytes: 0, proxy, error: err } };
     match client.get(url).send().await {
         Ok(response) => {
             let status = response.status().as_u16();
-            let bytes = match response.bytes().await {
-                Ok(bytes) => bytes.len(),
-                Err(err) => {
-                    return DownloadTest { ok: false, status, bytes: 0, proxy, error: err.to_string() };
-                }
-            };
-            DownloadTest { ok: (200..300).contains(&status), status, bytes, proxy, error: String::new() }
+            match response.bytes().await {
+                Ok(bytes) => DownloadTest { ok: (200..300).contains(&status), status, bytes: bytes.len(), proxy, error: String::new() },
+                Err(err) => DownloadTest { ok: false, status, bytes: 0, proxy, error: err.to_string() },
+            }
         }
         Err(err) => DownloadTest { ok: false, status: 0, bytes: 0, proxy, error: err.to_string() },
     }
 }
 
 #[tauri::command]
+async fn install_command(options: InstallOptions, app: AppHandle) -> Result<(), String> {
+    ensure_node(&app).await?;
+    ensure_app(&app).await?;
+    let npm = npm_path().ok_or("npm 不可用，请先下载 Node")?;
+    let proxy = proxy_env("https://registry.npmjs.org");
+    let mut npm_ok = false;
+    for registry in ["https://registry.npmjs.org", "https://registry.npmmirror.com"] {
+        emit(&app, format!("npm install（{}）", registry));
+        let mut args = vec!["install".into(), "--omit=dev".into(), "--no-audit".into(), "--no-fund".into(), "--registry".into(), registry.into()];
+        let result = run_hidden(npm.to_string_lossy().as_ref(), &args, Some(&app_dir()), &proxy)?;
+        emit(&app, result.1.clone());
+        if result.0 { npm_ok = true; break; }
+    }
+    if !npm_ok { return Err("npm install 失败".into()); }
+    let token = write_config(&options);
+    let dsh = dsh_path();
+    let mut args = vec![
+        app_dir().join("bin").join("install.mjs").to_string_lossy().to_string(),
+        "--bundled".into(), "--no-service".into(), "--token".into(), token,
+    ];
+    if dsh.is_none() { args.push("--no-plugin".into()); }
+    let mut envs = Vec::new();
+    if let Some(dsh) = &dsh { envs.push(("DSH_BIN".into(), dsh.clone())); }
+    envs.push(("DSH_HOME".into(), std::env::var("DSH_HOME").unwrap_or_else(|_| home().join(".dsh").to_string_lossy().to_string())));
+    let result = run_hidden(runtime_node().to_string_lossy().as_ref(), &args, Some(&app_dir()), &envs)?;
+    emit(&app, result.1);
+    if !result.0 { return Err("服务配置失败".into()); }
+    stop_service();
+    start_service()?;
+    if !wait_health(options.port).await { return Err("服务启动后健康检查失败".into()); }
+    emit(&app, "安装完成");
+    Ok(())
+}
+
+#[tauri::command]
+async fn start_command() -> Result<(), String> {
+    stop_service();
+    start_service()?;
+    let port = existing_config().pointer("/server/port").and_then(Value::as_u64).unwrap_or(7801) as u16;
+    if wait_health(port).await { Ok(()) } else { Err("服务启动后健康检查失败".into()) }
+}
+
+#[tauri::command]
+async fn save_config_command(options: InstallOptions, app: AppHandle) -> Result<(), String> {
+    let token = write_config(&options);
+    if !app_dir().join("bin").join("install.mjs").exists() { return Ok(()); }
+    let dsh = dsh_path();
+    let mut args = vec![
+        app_dir().join("bin").join("install.mjs").to_string_lossy().to_string(),
+        "--bundled".into(), "--no-service".into(), "--token".into(), token,
+    ];
+    if dsh.is_none() { args.push("--no-plugin".into()); }
+    let mut envs = Vec::new();
+    if let Some(dsh) = dsh { envs.push(("DSH_BIN".into(), dsh)); }
+    let result = run_hidden(runtime_node().to_string_lossy().as_ref(), &args, Some(&app_dir()), &envs)?;
+    emit(&app, result.1);
+    stop_service();
+    start_service()?;
+    if wait_health(options.port).await { Ok(()) } else { Err("健康检查失败".into()) }
+}
+
+#[tauri::command]
+async fn download_model_command(app: AppHandle) -> Result<(), String> {
+    download_model(&app).await?;
+    if !app_dir().join("bin").join("install.mjs").exists() {
+        return Ok(());
+    }
+    stop_service();
+    start_service()?;
+    let port = existing_config().pointer("/server/port").and_then(Value::as_u64).unwrap_or(7801) as u16;
+    if wait_health(port).await { Ok(()) } else { Err("模型下载完成，但服务重启失败".into()) }
+}
+
+#[tauri::command]
+fn set_autostart_command(enabled: bool) -> Result<(), String> {
+    set_autostart(enabled)
+}
+
+#[tauri::command]
+async fn uninstall_command(remove_data: bool) -> Result<(), String> {
+    stop_service();
+    let _ = set_autostart(false);
+    if remove_data { let _ = fs::remove_dir_all(root_dir()); }
+    Ok(())
+}
+
+#[tauri::command]
 fn open_dsh() -> Result<(), String> {
     if cfg!(windows) {
-        Command::new("explorer.exe")
-            .arg("http://127.0.0.1:3079")
-            .spawn()
-            .map(|_| ())
-            .map_err(|err| err.to_string())
+        let mut command = Command::new("explorer.exe");
+        command.arg("http://127.0.0.1:3079");
+        command.spawn().map(|_| ()).map_err(|err| err.to_string())
     } else {
         Err("PoC 目前只做 Windows".to_string())
     }
@@ -262,7 +798,18 @@ fn open_dsh() -> Result<(), String> {
 
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![diagnose, test_download, open_dsh])
+        .invoke_handler(tauri::generate_handler![
+            diagnose_command,
+            install_node_command,
+            test_download,
+            install_command,
+            start_command,
+            save_config_command,
+            download_model_command,
+            set_autostart_command,
+            uninstall_command,
+            open_dsh,
+        ])
         .run(tauri::generate_context!())
         .expect("error while running Memory Core Launcher Rust PoC");
 }
