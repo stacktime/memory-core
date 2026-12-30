@@ -46,7 +46,7 @@ const actionLabel = (check) => {
   if (check.id === 'dsh') return '重新扫描'
   if (check.id === 'core') return check.state === 'ok' ? '重装/更新' : '安装 core'
   if (check.id === 'service') return check.state === 'ok' ? '重启服务' : check.state === 'warn' ? '启动服务' : '先安装 core'
-  if (check.id === 'model') return check.state === 'ok' ? '已下载' : '下载模型'
+  if (check.id === 'model') return check.state === 'ok' ? '删除模型' : '下载模型'
   if (check.id === 'autostart') return check.state === 'ok' ? '关闭自启动' : '开启自启动'
   return '处理'
 }
@@ -102,7 +102,6 @@ const render = () => {
     button.textContent = actionLabel(check)
     const core = state.checks.find((item) => item.id === 'core')
     if (check.id === 'service' && core.state === 'bad') button.disabled = true
-    if (check.id === 'model' && check.state === 'ok') button.disabled = true
     if (check.id === 'node' && check.state === 'ok') button.classList.add('ghost')
     action.append(button)
     row.append(dot, content, action)
@@ -199,9 +198,16 @@ $('checks').addEventListener('click', async (event) => {
       progress('启动/重启服务…')
       await invoke('start_command')
     } else if (action === 'model') {
-      progress('开始下载 Qwen3 模型（约 601MB）…')
-      await invoke('download_model_command')
-      append('模型下载完成')
+      const hasModel = state.checks.find((check) => check.id === 'model').state === 'ok'
+      if (hasModel) {
+        progress('删除向量模型…')
+        await invoke('delete_model_command')
+        append('向量模型已删除，服务已切回 FTS')
+      } else {
+        progress('开始下载向量模型 Qwen3-Embedding-0.6B（约 601MB）…')
+        await invoke('download_model_command')
+        append('向量模型下载完成')
+      }
     } else if (action === 'autostart') {
       const enabled = !state.autostart
       progress(`${enabled ? '开启' : '关闭'}登录自启动…`)
@@ -231,12 +237,13 @@ $('save').addEventListener('click', async () => {
 })
 
 $('uninstall').addEventListener('click', async () => {
-  if (!window.confirm('卸载服务会停止进程并关闭自启动，但保留数据。继续？')) return
+  if (!window.confirm('卸载会停止服务，并删除程序、运行时和向量模型。继续？')) return
+  const removeData = window.confirm('是否同时删除数据？\n\n确定 = 删除数据库/配置/备份；取消 = 保留数据。')
   setBusy(true)
   try {
-    progress('卸载服务…')
-    await invoke('uninstall_command', { removeData: false })
-    append('服务已卸载，数据目录保留')
+    progress(removeData ? '卸载服务并删除数据…' : '卸载服务，保留数据…')
+    await invoke('uninstall_command', { removeData })
+    append(removeData ? '服务与数据已删除' : '服务已卸载，数据目录保留')
   } catch (err) {
     append(`卸载失败：${err}`)
   } finally {
