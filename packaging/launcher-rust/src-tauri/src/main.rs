@@ -9,6 +9,7 @@ use std::io::{copy, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter};
 use uuid::Uuid;
@@ -24,6 +25,7 @@ const SOURCE_VERSION: &str = "0.3.22";
 const NODE_MIN_24: (u64, u64, u64) = (24, 22, 3);
 const NODE_MIN_26: (u64, u64, u64) = (26, 13, 1);
 static CANCEL_TEST: AtomicBool = AtomicBool::new(false);
+static CHOSEN_DSH: Mutex<Option<PathBuf>> = Mutex::new(None);
 
 #[derive(Serialize)]
 struct Check {
@@ -177,11 +179,26 @@ fn hide_console(command: &mut Command) -> &mut Command {
 }
 
 fn emit(app: &AppHandle, message: impl AsRef<str>) {
-    let _ = app.emit("launcher-log", message.as_ref().to_string());
+    let text = message.as_ref();
+    let _ = app.emit("launcher-log", text.to_string());
+    if let Ok(mut log) = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(settings_path().parent().unwrap_or(Path::new(".")).join("launcher.log"))
+    {
+        let _ = writeln!(log, "[{}] {}", chrono_stamp(), text);
+    }
 }
 
 fn emit_stage(app: &AppHandle, message: impl AsRef<str>) {
     let _ = app.emit("launcher-stage", message.as_ref().to_string());
+}
+
+fn chrono_stamp() -> String {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default();
+    format!("{}", now.as_secs())
 }
 
 fn emit_progress(app: &AppHandle, label: &str, downloaded: u64, total: u64, speed_bps: u64, eta_secs: u64) {
@@ -284,6 +301,13 @@ fn npm_path() -> Option<PathBuf> {
 }
 
 fn dsh_path() -> Option<String> {
+    if let Ok(chosen) = CHOSEN_DSH.lock() {
+        if let Some(path) = chosen.as_ref() {
+            if path.exists() {
+                return Some(path.to_string_lossy().to_string());
+            }
+        }
+    }
     if let Some(path) = std::env::var_os("DSH_BIN").map(PathBuf::from) {
         if path.exists() {
             return Some(path.to_string_lossy().to_string());
@@ -997,6 +1021,18 @@ fn set_install_root_command(path: String) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn choose_agent_path() -> Option<String> {
+    let picked = rfd::FileDialog::new()
+        .set_title("选择 Agent 平台可执行文件")
+        .add_filter("Agent 可执行文件", &["exe", "cmd", "bat"])
+        .pick_file()?;
+    if let Ok(mut chosen) = CHOSEN_DSH.lock() {
+        *chosen = Some(picked.clone());
+    }
+    Some(picked.to_string_lossy().to_string())
+}
+
+#[tauri::command]
 async fn uninstall_command(remove_data: bool) -> Result<(), String> {
     stop_service();
     let _ = fs::remove_file(ready_marker());
@@ -1054,6 +1090,7 @@ fn main() {
             delete_model_command,
             set_autostart_command,
             set_install_root_command,
+            choose_agent_path,
             uninstall_command,
         ])
         .run(tauri::generate_context!())
