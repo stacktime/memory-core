@@ -45,7 +45,7 @@ The launcher/installers target Windows x64, Linux x64, and macOS arm64. Source r
 
 ### How to use
 
-Windows users should download the **v0.4.0 `memory-core-launcher-rust-windows-x64.exe`**, check/download Node inside the launcher, then click “Install / update & start”. The Rust launcher no longer bundles Node/model/dependencies; they are fetched from official sources. The Electron `memory-core-launcher-0.3.22-*.exe/.zip` remains as a fallback. Linux/macOS still use the existing installer.
+Windows users should download the **v0.4.1 `memory-core-launcher-rust-windows-x64.exe`**, check/download Node inside the launcher, then click “Install / update & start”. The Rust launcher no longer bundles Node/model/dependencies; they are fetched from official sources. The Electron `memory-core-launcher-0.3.22-*.exe/.zip` remains as a fallback. Linux/macOS still use the existing installer.
 
 Code signing requires your own Windows certificate; see [SIGNING.md](SIGNING.md).
 
@@ -67,13 +67,13 @@ The Windows launcher detects system Node and can download 24.22.3 (recommended) 
 
 ### 1. Download the launcher/installer
 
-From the [v0.4.0 release](https://github.com/stacktime/memory-core/releases/tag/v0.4.0):
+From the [v0.4.1 release](https://github.com/stacktime/memory-core/releases/tag/v0.4.1):
 
 | OS | File |
 |---|---|
 | Windows x64 | `memory-core-launcher-rust-windows-x64.exe` |
-| Linux x64 | `memory-core-setup-0.3.15-linux-x86_64.AppImage` |
-| macOS arm64 | `memory-core-setup-0.3.15-macos-arm64.zip` (contains `Memory Core.app`) |
+| Linux x64 | `memory-core-launcher-rust-linux-x86_64.AppImage` |
+| macOS arm64 | `memory-core-launcher-rust-macos-arm64.dmg` |
 
 Installers are unsigned; SmartScreen/Gatekeeper may warn. On Linux, `chmod +x` the AppImage if needed and use `--appimage-extract-and-run` when FUSE is unavailable.
 
@@ -116,7 +116,7 @@ Create the same `MEMORY_CORE_TOKEN` in DSH credentials (or export it before laun
 ```sh
 cd adapters/dsh/plugin
 npm pack
-dsh plugin --profile web add ./dsh-memory-core-0.4.0.tgz
+dsh plugin --profile web add ./dsh-memory-core-0.4.1.tgz
 ```
 
 Refresh DSH. For persistent service setup, see [INSTALL.md](INSTALL.md).
@@ -305,12 +305,12 @@ Person hard filters no longer depend only on the `knownPersons` seed list: `cont
 
 ## DSH plugin (install-tested)
 
-The installable Host bundle lives in [adapters/dsh/plugin](adapters/dsh/plugin), current version **0.4.0**:
+The installable Host bundle lives in [adapters/dsh/plugin](adapters/dsh/plugin), current version **0.4.1**:
 
 ```sh
 cd adapters/dsh/plugin
 npm pack
-dsh plugin --profile web add ./dsh-memory-core-0.4.0.tgz
+dsh plugin --profile web add ./dsh-memory-core-0.4.1.tgz
 ```
 
 You can also use **Plugins → Add plugin** with the package directory. After installation:
