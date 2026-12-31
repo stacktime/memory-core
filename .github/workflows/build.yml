@@ -119,6 +119,9 @@ jobs:
   launcher-rust:
     name: Rust launcher windows-x64
     runs-on: windows-latest
+    env:
+      WINDOWS_CERT_PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
+      WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -131,11 +134,33 @@ jobs:
       - name: Build Rust launcher exe
         working-directory: packaging/launcher-rust
         run: npm run build
-      - name: Package Rust launcher
+      - name: Prepare Rust launcher
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist/launcher-rust | Out-Null
           Copy-Item packaging/launcher-rust/src-tauri/target/release/memory-core-launcher-rust.exe dist/launcher-rust/memory-core-launcher-rust-windows-x64.exe
+      - name: Sign Rust launcher
+        if: env.WINDOWS_CERT_PFX_BASE64 != ''
+        shell: pwsh
+        run: |
+          $certPath = Join-Path $env:RUNNER_TEMP 'memory-core-codesign.pfx'
+          [IO.File]::WriteAllBytes($certPath, [Convert]::FromBase64String($env:WINDOWS_CERT_PFX_BASE64))
+          $password = ConvertTo-SecureString $env:WINDOWS_CERT_PASSWORD -AsPlainText -Force
+          $cert = Import-PfxCertificate -FilePath $certPath -CertStoreLocation Cert:\CurrentUser\My -Password $password
+          Remove-Item $certPath -Force
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter signtool.exe |
+            Where-Object { $_.FullName -match '\\x64\\' } |
+            Sort-Object FullName -Descending |
+            Select-Object -First 1
+          if (-not $signtool) { throw 'signtool.exe not found' }
+          $exe = 'dist/launcher-rust/memory-core-launcher-rust-windows-x64.exe'
+          & $signtool.FullName sign /fd SHA256 /td SHA256 /tr 'http://timestamp.digicert.com' /sha1 $cert.Thumbprint $exe
+          $signature = Get-AuthenticodeSignature $exe
+          Write-Host "Signature status: $($signature.Status)"
+          if ($signature.Status -ne 'Valid') { throw "Signature verification failed: $($signature.StatusMessage)" }
+      - name: Generate Rust checksum
+        shell: pwsh
+        run: |
           $hash = (Get-FileHash dist/launcher-rust/memory-core-launcher-rust-windows-x64.exe -Algorithm SHA256).Hash.ToLower()
           "$hash  memory-core-launcher-rust-windows-x64.exe" | Set-Content dist/launcher-rust/SHA256SUMS-launcher-rust
       - name: Upload Rust launcher
