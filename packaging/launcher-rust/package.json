@@ -1,6 +1,6 @@
 {
   "name": "memory-core-launcher-rust-poc",
-  "version": "0.2.11",
+  "version": "0.2.12",
   "private": true,
   "description": "Tauri/Rust proof of concept for the Memory Core launcher",
   "scripts": {
