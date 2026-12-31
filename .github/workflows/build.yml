@@ -172,6 +172,54 @@ jobs:
             dist/launcher-rust/SHA256SUMS-launcher-rust
           if-no-files-found: error
 
+  launcher-rust-linux:
+    name: Rust launcher linux-x64
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Tauri system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - name: Install Tauri CLI
+        working-directory: packaging/launcher-rust
+        run: npm install
+      - name: Build Linux AppImage
+        working-directory: packaging/launcher-rust
+        run: npm run build:linux
+      - name: Upload Linux AppImage
+        uses: actions/upload-artifact@v7
+        with:
+          name: launcher-rust-linux-x64
+          path: packaging/launcher-rust/src-tauri/target/release/bundle/appimage/*.AppImage
+          if-no-files-found: error
+
+  launcher-rust-macos:
+    name: Rust launcher macos-arm64
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Tauri CLI
+        working-directory: packaging/launcher-rust
+        run: npm install
+      - name: Build macOS dmg
+        working-directory: packaging/launcher-rust
+        run: npm run build:mac
+      - name: Upload macOS dmg
+        uses: actions/upload-artifact@v7
+        with:
+          name: launcher-rust-macos-arm64
+          path: packaging/launcher-rust/src-tauri/target/release/bundle/dmg/*.dmg
+          if-no-files-found: error
+
   release:
     name: Release assets
     if: startsWith(github.ref, 'refs/tags/v')
@@ -180,6 +228,8 @@ jobs:
       - installer
       - launcher
       - launcher-rust
+      - launcher-rust-linux
+      - launcher-rust-macos
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
