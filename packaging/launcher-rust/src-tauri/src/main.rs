@@ -118,17 +118,61 @@ fn home() -> PathBuf {
 }
 
 fn local_app_data() -> PathBuf {
-    std::env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| home().join("AppData").join("Local"))
+    if cfg!(target_os = "windows") {
+        return std::env::var_os("LOCALAPPDATA")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| home().join("AppData").join("Local"));
+    }
+    data_home()
+}
+
+fn data_home() -> PathBuf {
+    #[cfg(target_os = "macos")]
+    {
+        return home().join("Library").join("Application Support");
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        std::env::var_os("XDG_DATA_HOME")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| home().join(".local").join("share"))
+    }
+}
+
+fn config_home() -> PathBuf {
+    if cfg!(target_os = "windows") {
+        return std::env::var_os("LOCALAPPDATA")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| home().join("AppData").join("Local"));
+    }
+    #[cfg(target_os = "macos")]
+    {
+        return home().join("Library").join("Application Support");
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        std::env::var_os("XDG_CONFIG_HOME")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| home().join(".config"))
+    }
 }
 
 fn settings_path() -> PathBuf {
-    local_app_data().join("MemoryCoreLauncher").join("settings.json")
+    config_home().join("MemoryCoreLauncher").join("settings.json")
+}
+
+fn default_root() -> PathBuf {
+    if cfg!(target_os = "windows") {
+        return std::env::var_os("LOCALAPPDATA")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| home().join("AppData").join("Local"))
+            .join("MemoryCore");
+    }
+    data_home().join("MemoryCore")
 }
 
 fn root_dir() -> PathBuf {
-    let default = local_app_data().join("MemoryCore");
+    let default = default_root();
     let Ok(text) = fs::read_to_string(settings_path()) else { return default };
     let Ok(value) = serde_json::from_str::<Value>(&text) else { return default };
     value.get("installRoot")
@@ -177,11 +221,19 @@ fn runtime_dir() -> PathBuf {
 }
 
 fn runtime_node() -> PathBuf {
-    runtime_dir().join("node.exe")
+    if cfg!(target_os = "windows") {
+        runtime_dir().join("node.exe")
+    } else {
+        runtime_dir().join("bin").join("node")
+    }
 }
 
 fn runtime_npm() -> PathBuf {
-    runtime_dir().join("npm.cmd")
+    if cfg!(target_os = "windows") {
+        runtime_dir().join("npm.cmd")
+    } else {
+        runtime_dir().join("bin").join("npm")
+    }
 }
 
 fn model_dir() -> PathBuf {
@@ -189,15 +241,25 @@ fn model_dir() -> PathBuf {
 }
 
 fn autostart_file() -> PathBuf {
-    std::env::var_os("APPDATA")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| home().join("AppData").join("Roaming"))
-        .join("Microsoft")
-        .join("Windows")
-        .join("Start Menu")
-        .join("Programs")
-        .join("Startup")
-        .join("memory-core.vbs")
+    if cfg!(target_os = "windows") {
+        return std::env::var_os("APPDATA")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| home().join("AppData").join("Roaming"))
+            .join("Microsoft")
+            .join("Windows")
+            .join("Start Menu")
+            .join("Programs")
+            .join("Startup")
+            .join("memory-core.vbs");
+    }
+    #[cfg(target_os = "macos")]
+    {
+        return home().join("Library").join("LaunchAgents").join("com.stacktime.memorycore.launcher.plist");
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        config_home().join("autostart").join("memory-core.desktop")
+    }
 }
 
 fn hide_console(command: &mut Command) -> &mut Command {
@@ -255,7 +317,8 @@ fn command_output(program: &str, args: &[&str]) -> Option<String> {
 }
 
 fn where_all(name: &str) -> Vec<PathBuf> {
-    let mut child = Command::new("where");
+    let locator = if cfg!(target_os = "windows") { "where" } else { "which" };
+    let mut child = Command::new(locator);
     hide_console(&mut child);
     let output = child.arg(name).output().ok();
     let Some(output) = output else { return Vec::new() };
@@ -314,6 +377,17 @@ fn node_info() -> Option<(PathBuf, String)> {
             return Some((path, version));
         }
     }
+    for candidate in [
+        PathBuf::from("/usr/local/bin/node"),
+        PathBuf::from("/opt/homebrew/bin/node"),
+        home().join(".local").join("bin").join("node"),
+    ] {
+        if candidate.exists() {
+            if let Some(version) = command_output(candidate.to_string_lossy().as_ref(), &["--version"]) {
+                return Some((candidate, version));
+            }
+        }
+    }
     let bundled = PathBuf::from(r"C:\Program Files\nodejs\node.exe");
     if bundled.exists() {
         if let Some(version) = command_output(bundled.to_string_lossy().as_ref(), &["--version"]) {
@@ -359,12 +433,32 @@ fn dsh_path() -> Option<String> {
             return Some(candidate.to_string_lossy().to_string());
         }
     }
+    for candidate in [
+        PathBuf::from("/usr/local/bin/dsh"),
+        PathBuf::from("/opt/homebrew/bin/dsh"),
+        home().join(".local").join("bin").join("dsh"),
+        home().join(".npm-global").join("bin").join("dsh"),
+        home().join(".volta").join("bin").join("dsh"),
+        home().join(".bun").join("bin").join("dsh"),
+    ] {
+        if candidate.exists() {
+            return Some(candidate.to_string_lossy().to_string());
+        }
+    }
     pick_windows_executable(where_all("dsh")).map(|path| path.to_string_lossy().to_string())
 }
 
 fn system_proxy(url: &str) -> String {
     if !cfg!(windows) {
-        return "非 Windows：未检测".to_string();
+        for key in ["HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy"] {
+            if let Some(value) = std::env::var_os(key) {
+                let value = value.to_string_lossy().to_string();
+                if !value.trim().is_empty() {
+                    return value;
+                }
+            }
+        }
+        return "DIRECT".to_string();
     }
     let script = format!(
         "$p=[System.Net.WebRequest]::GetSystemWebProxy().GetProxy('{}'); if($p){{$p.AbsoluteUri}}",
@@ -631,7 +725,11 @@ fn stop_service() {
     let pid_path = app_dir().join("data").join("supervisor.pid");
     if let Ok(text) = fs::read_to_string(pid_path) {
         if let Ok(pid) = text.trim().parse::<u32>() {
-            let _ = run_hidden("taskkill", &["/PID".into(), pid.to_string(), "/T".into(), "/F".into()], None, &[]);
+            if cfg!(target_os = "windows") {
+                let _ = run_hidden("taskkill", &["/PID".into(), pid.to_string(), "/T".into(), "/F".into()], None, &[]);
+            } else {
+                let _ = Command::new("kill").args(["-TERM", &pid.to_string()]).status();
+            }
         }
     }
 }
@@ -666,12 +764,31 @@ fn set_autostart(enabled: bool) -> Result<(), String> {
     if let Some(parent) = file.parent() {
         fs::create_dir_all(parent).map_err(|err| err.to_string())?;
     }
-    let vbs = format!(
-        "Set sh = CreateObject(\"WScript.Shell\")\r\nsh.Run \"\"\"{}\"\" \"\"{}\"\"\", 0, False\r\n",
-        runtime_node().to_string_lossy(),
-        app_dir().join("bin").join("supervise.mjs").to_string_lossy()
-    );
-    fs::write(file, vbs).map_err(|err| err.to_string())
+    let node = runtime_node().to_string_lossy().to_string();
+    let supervisor = app_dir().join("bin").join("supervise.mjs").to_string_lossy().to_string();
+    if cfg!(target_os = "windows") {
+        let vbs = format!(
+            "Set sh = CreateObject(\"WScript.Shell\")\r\nsh.Run \"\"\"{}\"\" \"\"{}\"\"\", 0, False\r\n",
+            node, supervisor
+        );
+        return fs::write(file, vbs).map_err(|err| err.to_string());
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let plist = format!(
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\"><dict><key>Label</key><string>com.stacktime.memorycore.launcher</string><key>ProgramArguments</key><array><string>{}</string><string>{}</string></array><key>RunAtLoad</key><true/></dict></plist>\n",
+            node, supervisor
+        );
+        return fs::write(file, plist).map_err(|err| err.to_string());
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let desktop = format!(
+            "[Desktop Entry]\nType=Application\nName=Memory Core\nExec=\"{}\" \"{}\"\nX-GNOME-Autostart-enabled=true\n",
+            node, supervisor
+        );
+        fs::write(file, desktop).map_err(|err| err.to_string())
+    }
 }
 
 async fn ensure_node(app: &AppHandle) -> Result<(), String> {
@@ -693,7 +810,17 @@ async fn install_node(version: String, app: AppHandle) -> Result<(), String> {
         return Err("Node 版本格式无效".into());
     }
     stop_service();
-    let temp_zip = root_dir().join(".node-download.zip");
+    let platform = if cfg!(target_os = "windows") {
+        "win-x64"
+    } else if cfg!(target_os = "macos") {
+        if std::env::consts::ARCH == "aarch64" { "darwin-arm64" } else { "darwin-x64" }
+    } else if std::env::consts::ARCH == "aarch64" {
+        "linux-arm64"
+    } else {
+        "linux-x64"
+    };
+    let extension = if cfg!(target_os = "windows") { "zip" } else if cfg!(target_os = "macos") { "tar.gz" } else { "tar.xz" };
+    let temp_zip = root_dir().join(format!(".node-download.{extension}"));
     let temp_dir = root_dir().join(".node-extract");
     let bases = [
         format!("https://nodejs.org/dist/v{version}"),
@@ -701,7 +828,7 @@ async fn install_node(version: String, app: AppHandle) -> Result<(), String> {
     ];
     let mut last_error = String::new();
     for base in bases {
-        let url = format!("{base}/node-v{version}-win-x64.zip");
+        let url = format!("{base}/node-v{version}-{platform}.{extension}");
         match download(&url, &temp_zip, &app).await {
             Ok(()) => { last_error.clear(); break; }
             Err(err) => {
@@ -714,7 +841,18 @@ async fn install_node(version: String, app: AppHandle) -> Result<(), String> {
         return Err(last_error);
     }
     let _ = fs::remove_dir_all(&temp_dir);
-    extract_zip(&temp_zip, &temp_dir, false)?;
+    if cfg!(target_os = "windows") {
+        extract_zip(&temp_zip, &temp_dir, false)?;
+    } else {
+        fs::create_dir_all(&temp_dir).map_err(|err| err.to_string())?;
+        let status = Command::new("tar")
+            .args(["-xf", temp_zip.to_string_lossy().as_ref(), "-C", temp_dir.to_string_lossy().as_ref()])
+            .status()
+            .map_err(|err| err.to_string())?;
+        if !status.success() {
+            return Err("Node 压缩包解压失败".into());
+        }
+    }
     let root = fs::read_dir(&temp_dir)
         .map_err(|err| err.to_string())?
         .filter_map(Result::ok)
