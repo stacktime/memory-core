@@ -474,7 +474,7 @@ fn quote_win(value: &str) -> String {
     }
 }
 
-fn run_hidden(program: &str, args: &[String], cwd: Option<&Path>, envs: &[(String, String)]) -> Result<(bool, String), String> {
+fn run_hidden(program: &str, args: &[String], cwd: Option<&Path>, envs: &[(String, String)]) -> Result<(bool, i32, String), String> {
     let normalized = normalize_program(Path::new(program));
     let program = normalized.to_string_lossy().to_string();
     let is_cmd = program.ends_with(".cmd") || program.ends_with(".bat");
@@ -513,7 +513,32 @@ fn run_hidden(program: &str, args: &[String], cwd: Option<&Path>, envs: &[(Strin
         String::from_utf8_lossy(&output.stdout),
         String::from_utf8_lossy(&output.stderr)
     );
-    Ok((output.status.success(), text))
+    Ok((output.status.success(), output.status.code().unwrap_or(-1), text))
+}
+
+fn tail_lines(text: &str, max: usize) -> String {
+    let lines: Vec<&str> = text.lines().collect();
+    lines[lines.len().saturating_sub(max)..].join("\n").trim().to_string()
+}
+
+fn npm_hint(output: &str, command: &str) -> String {
+    let lower = output.to_lowercase();
+    let reason = if lower.contains("econnrefused") || lower.contains("etimedout") || lower.contains("eai_again") || lower.contains("enotfound") {
+        "网络/DNS/代理连接失败"
+    } else if lower.contains("e404") || lower.contains(" 404 ") {
+        "registry 上找不到依赖版本"
+    } else if lower.contains("eacces") || lower.contains("eperm") || lower.contains("operation not permitted") {
+        "文件权限不足，或安装目录被占用"
+    } else if lower.contains("ssl") || lower.contains("certificate") || lower.contains("tls") {
+        "TLS/证书校验失败，常见于代理或公司网关"
+    } else if lower.contains("proxy") {
+        "代理配置导致 npm 请求失败"
+    } else {
+        "依赖安装失败"
+    };
+    format!(
+        "原因判断：{reason}\n建议：\n1. 在终端手动运行上面的命令，查看完整 npm 输出；\n2. 检查系统代理/PAC 是否允许 npm registry；\n3. 删除安装目录下的 node_modules 后重试；\n4. 如果使用公司代理，确认代理不需要认证。"
+    )
 }
 
 async fn health() -> bool {
@@ -914,14 +939,38 @@ async fn install_command(options: InstallOptions, app: AppHandle) -> Result<(), 
     emit(&app, format!("使用 npm：{}", npm.display()));
     let proxy = proxy_env("https://registry.npmjs.org");
     let mut npm_ok = false;
+    let mut failures: Vec<String> = Vec::new();
     for registry in ["https://registry.npmjs.org", "https://registry.npmmirror.com"] {
         emit(&app, format!("npm install（{}）", registry));
         let mut args = vec!["install".into(), "--omit=dev".into(), "--no-audit".into(), "--no-fund".into(), "--registry".into(), registry.into()];
-        let result = run_hidden(npm.to_string_lossy().as_ref(), &args, Some(&app_dir()), &proxy)?;
-        emit(&app, result.1.clone());
-        if result.0 { npm_ok = true; break; }
+        let command = format!("\"{}\" install --omit=dev --no-audit --no-fund --registry {}", npm.display(), registry);
+        match run_hidden(npm.to_string_lossy().as_ref(), &args, Some(&app_dir()), &proxy) {
+            Ok((ok, code, output)) => {
+                emit(&app, output.clone());
+                if ok {
+                    npm_ok = true;
+                    break;
+                }
+                failures.push(format!(
+                    "registry: {}\n退出码: {}\n输出尾部:\n{}\n{}",
+                    registry,
+                    code,
+                    tail_lines(&output, 30),
+                    npm_hint(&output, &command),
+                ));
+            }
+            Err(err) => failures.push(format!("registry: {}\n启动失败: {}", registry, err)),
+        }
     }
-    if !npm_ok { return Err("npm install 失败".into()); }
+    if !npm_ok {
+        let detail = format!(
+            "npm install 失败（已尝试 npmjs 和 npmmirror 两个源）\n\n{}\n\n安装目录: {}\n可手动在终端复现后重试安装。",
+            failures.join("\n\n---\n\n"),
+            app_dir().display(),
+        );
+        emit(&app, detail.clone());
+        return Err(detail);
+    }
     let token = write_config(&options);
     let dsh = dsh_path();
     let mut args = vec![
@@ -933,8 +982,14 @@ async fn install_command(options: InstallOptions, app: AppHandle) -> Result<(), 
     if let Some(dsh) = &dsh { envs.push(("DSH_BIN".into(), dsh.clone())); }
     envs.push(("DSH_HOME".into(), std::env::var("DSH_HOME").unwrap_or_else(|_| home().join(".dsh").to_string_lossy().to_string())));
     let result = run_hidden(runtime_node().to_string_lossy().as_ref(), &args, Some(&app_dir()), &envs)?;
-    emit(&app, result.1);
-    if !result.0 { return Err("服务配置失败".into()); }
+    emit(&app, result.2.clone());
+    if !result.0 {
+        return Err(format!(
+            "服务配置失败（退出码 {}）\n{}",
+            result.1,
+            tail_lines(&result.2, 30),
+        ));
+    }
     stop_service();
     start_service()?;
     if !wait_health(options.port).await { return Err("服务启动后健康检查失败".into()); }
@@ -970,7 +1025,10 @@ async fn save_config_command(options: InstallOptions, app: AppHandle) -> Result<
     let mut envs = Vec::new();
     if let Some(dsh) = dsh { envs.push(("DSH_BIN".into(), dsh)); }
     let result = run_hidden(runtime_node().to_string_lossy().as_ref(), &args, Some(&app_dir()), &envs)?;
-    emit(&app, result.1);
+    emit(&app, result.2.clone());
+    if !result.0 {
+        return Err(format!("配置应用失败（退出码 {}）\n{}", result.1, tail_lines(&result.2, 30)));
+    }
     stop_service();
     start_service()?;
     if wait_health(options.port).await { Ok(()) } else { Err("健康检查失败".into()) }
