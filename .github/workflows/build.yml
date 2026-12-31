@@ -86,7 +86,7 @@ jobs:
           if-no-files-found: error
 
   launcher:
-    name: Launcher windows-x64
+    name: Electron fallback windows-x64
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -116,8 +116,8 @@ jobs:
             dist/launcher/SHA256SUMS-windows-x64
           if-no-files-found: error
 
-  launcher-rust-poc:
-    name: Rust PoC windows-x64
+  launcher-rust:
+    name: Rust launcher windows-x64
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -128,14 +128,23 @@ jobs:
       - name: Install Tauri CLI
         working-directory: packaging/launcher-rust
         run: npm install
-      - name: Build Rust PoC exe
+      - name: Build Rust launcher exe
         working-directory: packaging/launcher-rust
         run: npm run build
-      - name: Upload Rust PoC
+      - name: Package Rust launcher
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist/launcher-rust | Out-Null
+          Copy-Item packaging/launcher-rust/src-tauri/target/release/memory-core-launcher-rust.exe dist/launcher-rust/memory-core-launcher-rust-windows-x64.exe
+          $hash = (Get-FileHash dist/launcher-rust/memory-core-launcher-rust-windows-x64.exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  memory-core-launcher-rust-windows-x64.exe" | Set-Content dist/launcher-rust/SHA256SUMS-launcher-rust
+      - name: Upload Rust launcher
         uses: actions/upload-artifact@v7
         with:
-          name: launcher-rust-poc-windows-x64
-          path: packaging/launcher-rust/src-tauri/target/release/memory-core-launcher-rust.exe
+          name: launcher-rust-windows-x64
+          path: |
+            dist/launcher-rust/memory-core-launcher-rust-windows-x64.exe
+            dist/launcher-rust/SHA256SUMS-launcher-rust
           if-no-files-found: error
 
   release:
@@ -145,6 +154,7 @@ jobs:
       - plugin
       - installer
       - launcher
+      - launcher-rust
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
