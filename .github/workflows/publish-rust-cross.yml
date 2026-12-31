@@ -46,7 +46,7 @@ jobs:
           cd release-assets/macos
           shasum -a 256 memory-core-launcher-rust-macos-arm64.dmg > SHA256SUMS-launcher-rust-macos
       - name: Build release notes
-        run: node packaging/release-notes.mjs
+        run: node packaging/release-notes.mjs ${{ inputs.tag }}
       - name: Publish release
         uses: softprops/action-gh-release@v3
         with:
