@@ -8,6 +8,14 @@
 
 - 暂无。
 
+## [0.4.1] - 2026-12-31
+
+### 新增
+
+- Rust/Tauri 启动器同步到 Linux（AppImage）和 macOS arm64（dmg）。
+- Linux/macOS 使用 XDG/Application Support 安装目录、系统 Node 检测、Unix 服务停止、XDG autostart/LaunchAgent、tar 解压 Node。
+- 三平台 Rust 产物统一命名：`memory-core-launcher-rust-<platform>-<arch>`，Windows 继续保留 Electron 回退。
+
 ## [0.4.0] - 2026-12-31
 
 ### 新增
