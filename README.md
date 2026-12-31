@@ -46,7 +46,7 @@ DSH ──插件桥接──▶ http://127.0.0.1:7801 ──▶ memory-core
 
 ### 怎么用
 
-Windows 新用户使用 **v0.4.0 Release 的 `memory-core-launcher-rust-windows-x64.exe`**：双击启动器，先检查/下载 Node，再点“安装/更新并启动”。Rust 启动器不再内置 Node/模型/依赖，按需从官方源下载；Electron 版 `memory-core-launcher-0.3.22-*.exe/.zip` 保留为回退；Linux/macOS 仍使用现有安装器。
+Windows 新用户使用 **v0.4.1 Release 的 `memory-core-launcher-rust-windows-x64.exe`**：双击启动器，先检查/下载 Node，再点“安装/更新并启动”。Rust 启动器不再内置 Node/模型/依赖，按需从官方源下载；Electron 版 `memory-core-launcher-0.3.22-*.exe/.zip` 保留为回退；Linux/macOS 仍使用现有安装器。
 
 代码签名需要自己的 Windows 证书；CI 配置与申请说明见 [SIGNING.md](SIGNING.md)。
 
@@ -70,15 +70,15 @@ Windows 启动器会检测系统 Node；没有时可从 nodejs.org 下载 24.22.
 
 ### 1. 下载启动器/安装器
 
-打开最新的 [v0.4.0 Release](https://github.com/stacktime/memory-core/releases/tag/v0.4.0)，按系统下载：
+打开最新的 [v0.4.1 Release](https://github.com/stacktime/memory-core/releases/tag/v0.4.1)，按系统下载：
 
 | 系统 | 文件 |
 |---|---|
 | Windows x64 | `memory-core-launcher-rust-windows-x64.exe` |
-| Linux x64 | `memory-core-setup-0.3.15-linux-x86_64.AppImage` |
-| macOS arm64 | `memory-core-setup-0.3.15-macos-arm64.zip`（解压后得到 `Memory Core.app`） |
+| Linux x64 | `memory-core-launcher-rust-linux-x86_64.AppImage` |
+| macOS arm64 | `memory-core-launcher-rust-macos-arm64.dmg` |
 
-安装器目前未签名：Windows 可能弹 SmartScreen，macOS 可能弹 Gatekeeper，Linux 可能需要先 `chmod +x`。
+启动器目前未签名：Windows 可能弹 SmartScreen，macOS 可能弹 Gatekeeper，Linux 可能需要先 `chmod +x`。旧 Electron 安装器仍保留作回退。
 
 ### 2. 打开启动器/安装器
 
@@ -171,7 +171,7 @@ npm start
 ```sh
 cd adapters/dsh/plugin
 npm pack
-dsh plugin --profile web add ./dsh-memory-core-0.4.0.tgz
+dsh plugin --profile web add ./dsh-memory-core-0.4.1.tgz
 ```
 
 刷新 DSH 页面，回到 **设置 → Memory Core**。
@@ -377,12 +377,12 @@ needsRebuild: 0
 
 ## DSH 插件（已实测安装）
 
-可安装的 Host bundle 在 [adapters/dsh/plugin](adapters/dsh/plugin)，当前版本 **0.4.0**：
+可安装的 Host bundle 在 [adapters/dsh/plugin](adapters/dsh/plugin)，当前版本 **0.4.1**：
 
 ```sh
 cd adapters/dsh/plugin
 npm pack
-dsh plugin --profile web add ./dsh-memory-core-0.4.0.tgz
+dsh plugin --profile web add ./dsh-memory-core-0.4.1.tgz
 ```
 
 也可以走 **Plugins → Add plugin** 选目录。安装后：
