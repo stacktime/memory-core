@@ -1,6 +1,6 @@
 # Memory Core 架构、演进与路线图
 
-> 当前版本：**0.4.0**（Windows 启动器）
+> 当前版本：**0.4.1**（Windows 启动器）
 > 文档更新：2026-12-25
 > 范围：当前实现的架构、已发布版本的关键修改、演进决策，以及后续方向。
 
@@ -137,10 +137,10 @@ Memory Core 是一个**本地优先的个人记忆服务**。它把日常对话�
 |---|---|---|
 | Windows | `memory-core-launcher-rust-windows-x64.exe` | Rust/Tauri 启动器，约 11MB；不含 Node/模型/依赖 |
 | Windows（回退） | `memory-core-launcher-0.3.22-windows-x64.exe` | Electron portable 启动器，约 105MB |
-| Linux | `memory-core-setup-0.3.15-linux-x86_64.AppImage` | 旧 Electron 安装器，内置 runtime/model |
-| macOS arm64 | `memory-core-setup-0.3.15-macos-arm64.zip` | 旧 Electron 安装器，内置 runtime/model |
+| Linux | `memory-core-launcher-rust-linux-x86_64.AppImage` | Rust/Tauri AppImage，按需下载依赖 |
+| macOS arm64 | `memory-core-launcher-rust-macos-arm64.dmg` | Rust/Tauri dmg，按需下载依赖 |
 
-Windows Rust 启动器不内置 core 源码，安装时从 GitHub 下载源码/插件，并按需下载 Node、npm 依赖和模型；Electron 版保留回退。Linux/macOS 尚未迁移，仍使用 0.3.15 自包含安装器。
+三平台 Rust 启动器都不内置 core 源码，安装时从 GitHub 下载源码/插件，并按需下载 Node、npm 依赖和模型；Windows Electron 版保留回退。旧 Linux/macOS 0.3.15 安装器仍可从历史 Release 获取。
 
 ## 2. 修改记录
 
@@ -159,7 +159,7 @@ Windows Rust 启动器不内置 core 源码，安装时从 GitHub 下载源码/�
 | 0.3.17 | 2026-12-25 | 启动器模型下载与 Windows `.cmd` 引号修复 |
 | 0.3.18–0.3.20 | 2026-12-28/29 | 模型卡片、体检清单、安装目录与进度交互 |
 | 0.3.21–0.3.22 | 2026-12-29/30 | zip 兜底、系统代理网络栈 |
-| 0.4.0 | 2026-12-31 | Windows 主启动器切换为 Tauri/Rust，Electron 回退 |
+| 0.4.1 | 2026-12-31 | Windows 主启动器切换为 Tauri/Rust，Electron 回退 |
 
 > 0.3.9 之前是内部迭代阶段，未保留完整版本记录；本文只写可追溯的发布节点，不补造历史。
 
@@ -218,7 +218,7 @@ Windows Rust 启动器不内置 core 源码，安装时从 GitHub 下载源码/�
 - 模型下载改为启动器内置 HTTPS，HF/hf-mirror 兜底，不依赖 `curl.cmd`；
 - npm/dsh 的 `.cmd` 调用统一 `cmd.exe /d /s /c` + 引号，修复含空格路径。
 
-#### 0.4.0：Rust 启动器正式接管 Windows
+#### 0.4.1：Rust 启动器正式接管 Windows
 
 - Tauri/WebView2 + Rust 重写 Windows 启动器，约 11MB，不再携带 Chromium；
 - 安装/卸载、自定义目录、自启动、模型下载/删除、代理下载、进度/取消、安装完成标记全部迁移；
