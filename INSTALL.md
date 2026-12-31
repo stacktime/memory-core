@@ -94,9 +94,9 @@ curl -s http://127.0.0.1:7801/v1/health
 桌面端产物：
 
 - Windows：`memory-core-launcher-rust-windows-x64.exe`（Rust 轻量启动器，按需下载 Node/模型/依赖）
-- macOS：`memory-core-setup-<version>-macos-arm64.zip`（解压后双击 `Memory Core.app`）
-- Linux：`memory-core-setup-<version>-linux-x86_64.AppImage`
+- macOS：`memory-core-launcher-rust-macos-arm64.dmg`
+- Linux：`memory-core-launcher-rust-linux-x86_64.AppImage`
 
 Windows 启动器打开后先检查环境，可选下载 Node 24.22.3/26.13.1、Qwen3 模型；再安装/更新服务、保存端口/DB/token、开关自启动、卸载服务。它不再内置 Node/模型/依赖。
 
-Linux/macOS 安装器仍会复制内置运行时和模型，打开后点“安装并启动”。DSH 仍需用户自备；未签名版本可能触发 SmartScreen/Gatekeeper 提示。
+Linux/macOS Rust 启动器与 Windows 共用同一套体检、下载、安装、卸载和模型管理；未签名版本可能触发 SmartScreen/Gatekeeper 提示。
