@@ -93,7 +93,7 @@ curl -s http://127.0.0.1:7801/v1/health
 
 桌面端产物：
 
-- Windows：`memory-core-launcher-<version>-windows-x64.exe`（轻量启动器，按需下载 Node/模型/依赖）
+- Windows：`memory-core-launcher-rust-windows-x64.exe`（Rust 轻量启动器，按需下载 Node/模型/依赖）
 - macOS：`memory-core-setup-<version>-macos-arm64.zip`（解压后双击 `Memory Core.app`）
 - Linux：`memory-core-setup-<version>-linux-x86_64.AppImage`
 
