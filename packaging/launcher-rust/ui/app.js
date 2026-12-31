@@ -169,6 +169,7 @@ const installOptions = () => ({
   dbPath: $('dbPath').value.trim(),
   token: $('token').value.trim(),
   nodeVersion,
+  installRoot: $('installRoot').value.trim(),
 })
 
 const runInstall = async () => {
@@ -298,21 +299,6 @@ $('save').addEventListener('click', async () => {
     append('配置已保存并检查')
   } catch (err) {
     append(`配置失败：${err}`)
-  } finally {
-    setBusy(false)
-    await refresh()
-  }
-})
-
-$('saveInstallRoot').addEventListener('click', async () => {
-  const path = $('installRoot').value.trim()
-  setBusy(true)
-  try {
-    progress(`保存安装目录：${path || '默认'}`)
-    await invoke('set_install_root_command', { path })
-    append('安装目录已保存，下次启动会读取该路径')
-  } catch (err) {
-    append(`保存安装目录失败：${err}`)
   } finally {
     setBusy(false)
     await refresh()
