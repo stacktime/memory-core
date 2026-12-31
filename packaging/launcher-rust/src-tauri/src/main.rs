@@ -21,7 +21,7 @@ use std::os::windows::process::CommandExt;
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x08000000;
 
-const SOURCE_VERSION: &str = "0.3.22";
+const SOURCE_VERSION: &str = "0.4.0";
 const NODE_MIN_24: (u64, u64, u64) = (24, 22, 3);
 const NODE_MIN_26: (u64, u64, u64) = (26, 13, 1);
 static CANCEL_TEST: AtomicBool = AtomicBool::new(false);
