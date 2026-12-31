@@ -191,11 +191,19 @@ jobs:
       - name: Build Linux AppImage
         working-directory: packaging/launcher-rust
         run: npm run build:linux
+      - name: Package Linux AppImage
+        run: |
+          mkdir -p dist/launcher-rust
+          cp packaging/launcher-rust/src-tauri/target/release/bundle/appimage/*.AppImage dist/launcher-rust/memory-core-launcher-rust-linux-x86_64.AppImage
+          cd dist/launcher-rust
+          sha256sum memory-core-launcher-rust-linux-x86_64.AppImage > SHA256SUMS-launcher-rust-linux
       - name: Upload Linux AppImage
         uses: actions/upload-artifact@v7
         with:
           name: launcher-rust-linux-x64
-          path: packaging/launcher-rust/src-tauri/target/release/bundle/appimage/*.AppImage
+          path: |
+            dist/launcher-rust/memory-core-launcher-rust-linux-x86_64.AppImage
+            dist/launcher-rust/SHA256SUMS-launcher-rust-linux
           if-no-files-found: error
 
   launcher-rust-macos:
@@ -213,11 +221,19 @@ jobs:
       - name: Build macOS dmg
         working-directory: packaging/launcher-rust
         run: npm run build:mac
+      - name: Package macOS dmg
+        run: |
+          mkdir -p dist/launcher-rust
+          cp packaging/launcher-rust/src-tauri/target/release/bundle/dmg/*.dmg dist/launcher-rust/memory-core-launcher-rust-macos-arm64.dmg
+          cd dist/launcher-rust
+          shasum -a 256 memory-core-launcher-rust-macos-arm64.dmg > SHA256SUMS-launcher-rust-macos
       - name: Upload macOS dmg
         uses: actions/upload-artifact@v7
         with:
           name: launcher-rust-macos-arm64
-          path: packaging/launcher-rust/src-tauri/target/release/bundle/dmg/*.dmg
+          path: |
+            dist/launcher-rust/memory-core-launcher-rust-macos-arm64.dmg
+            dist/launcher-rust/SHA256SUMS-launcher-rust-macos
           if-no-files-found: error
 
   release:
