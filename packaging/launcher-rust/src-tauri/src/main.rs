@@ -81,6 +81,7 @@ struct InstallOptions {
     db_path: String,
     token: String,
     node_version: String,
+    install_root: String,
 }
 
 fn home() -> PathBuf {
@@ -486,7 +487,8 @@ fn run_hidden(program: &str, args: &[String], cwd: Option<&Path>, envs: &[(Strin
             .map(|item| quote_win(&item))
             .collect::<Vec<_>>()
             .join(" ");
-        cmd.args(["/d", "/s", "/c", line.as_str()]);
+        let wrapped = format!("\"{}\"", line);
+        cmd.args(["/d", "/s", "/c", wrapped.as_str()]);
         cmd
     } else {
         let mut cmd = Command::new(&program);
@@ -931,6 +933,7 @@ fn cancel_test() {
 
 #[tauri::command]
 async fn install_command(options: InstallOptions, app: AppHandle) -> Result<(), String> {
+    set_install_root(&options.install_root)?;
     let _ = fs::remove_file(ready_marker());
     ensure_node(&app).await?;
     stop_service();
@@ -1011,10 +1014,12 @@ async fn start_command() -> Result<(), String> {
 
 #[tauri::command]
 async fn save_config_command(options: InstallOptions, app: AppHandle) -> Result<(), String> {
-    if !is_ready() {
-        return Err("安装尚未完成，请先完成安装/更新".into());
-    }
+    set_install_root(&options.install_root)?;
     let token = write_config(&options);
+    if !is_ready() {
+        emit(&app, "安装目录和服务配置已保存");
+        return Ok(());
+    }
     if !app_dir().join("bin").join("install.mjs").exists() { return Ok(()); }
     let dsh = dsh_path();
     let mut args = vec![
