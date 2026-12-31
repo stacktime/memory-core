@@ -24,6 +24,8 @@ npm run build
 
 Windows 产物：`src-tauri/target/release/memory-core-launcher-rust.exe`。
 
+Release 资产名：`memory-core-launcher-rust-windows-x64.exe`（约 11MB，需系统 WebView2）。
+
 ## 注意
 
 - Tauri 依赖系统 WebView2；Win10/11 一般自带。
