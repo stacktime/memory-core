@@ -1,0 +1,57 @@
+name: Publish Rust cross-platform assets
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Run ID with Windows/Linux artifacts
+        required: true
+      mac_run_id:
+        description: Run ID with a successful macOS dmg artifact
+        required: true
+      tag:
+        description: Release tag
+        default: v0.4.1
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Download Windows/Linux artifacts
+        uses: actions/download-artifact@v8
+        with:
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: release-assets
+          merge-multiple: true
+      - name: Download macOS dmg
+        uses: actions/download-artifact@v8
+        with:
+          run-id: ${{ inputs.mac_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          name: launcher-rust-macos-arm64
+          path: release-assets/macos
+      - name: Normalize macOS asset
+        run: |
+          dmg=$(find release-assets/macos -name '*.dmg' | head -n 1)
+          test -n "$dmg"
+          mv "$dmg" release-assets/macos/memory-core-launcher-rust-macos-arm64.dmg
+          cd release-assets/macos
+          shasum -a 256 memory-core-launcher-rust-macos-arm64.dmg > SHA256SUMS-launcher-rust-macos
+      - name: Build release notes
+        run: node packaging/release-notes.mjs
+      - name: Publish release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ inputs.tag }}
+          name: ${{ inputs.tag }}
+          body_path: release-notes.md
+          files: release-assets/**/*
+          fail_on_unmatched_files: true
