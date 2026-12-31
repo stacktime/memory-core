@@ -5,7 +5,9 @@
   "description": "Tauri/Rust proof of concept for the Memory Core launcher",
   "scripts": {
     "tauri": "tauri",
-    "build": "tauri build --no-bundle"
+    "build": "tauri build --no-bundle",
+    "build:linux": "tauri build --bundles appimage",
+    "build:mac": "tauri build --bundles dmg"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.0.0"
