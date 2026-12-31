@@ -27,6 +27,35 @@ const NODE_MIN_26: (u64, u64, u64) = (26, 13, 1);
 static CANCEL_TEST: AtomicBool = AtomicBool::new(false);
 static CHOSEN_DSH: Mutex<Option<PathBuf>> = Mutex::new(None);
 
+#[cfg(windows)]
+#[link(name = "kernel32")]
+extern "system" {
+    fn GetOEMCP() -> u32;
+}
+
+fn decode_console(bytes: &[u8]) -> String {
+    if let Ok(text) = std::str::from_utf8(bytes) {
+        return text.to_string();
+    }
+    #[cfg(windows)]
+    {
+        let codepage = unsafe { GetOEMCP() };
+        let encoding = match codepage {
+            65001 => encoding_rs::UTF_8,
+            936 => encoding_rs::GBK,
+            950 => encoding_rs::BIG5,
+            932 => encoding_rs::SHIFT_JIS,
+            _ => encoding_rs::WINDOWS_1252,
+        };
+        let (decoded, _, _) = encoding.decode(bytes);
+        return decoded.into_owned();
+    }
+    #[cfg(not(windows))]
+    {
+        String::from_utf8_lossy(bytes).to_string()
+    }
+}
+
 #[derive(Serialize)]
 struct Check {
     id: String,
@@ -221,7 +250,7 @@ fn command_output(program: &str, args: &[&str]) -> Option<String> {
     if !output.status.success() {
         return None;
     }
-    let text = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    let text = decode_console(&output.stdout).trim().to_string();
     if text.is_empty() { None } else { Some(text) }
 }
 
@@ -233,7 +262,7 @@ fn where_all(name: &str) -> Vec<PathBuf> {
     if !output.status.success() {
         return Vec::new();
     }
-    String::from_utf8_lossy(&output.stdout)
+    decode_console(&output.stdout)
         .lines()
         .map(|line| PathBuf::from(line.trim()))
         .filter(|path| path.exists())
@@ -347,7 +376,7 @@ fn system_proxy(url: &str) -> String {
         .args(["-NoProfile", "-NonInteractive", "-Command", &script])
         .output();
     let Ok(output) = output else { return "代理检测失败".to_string() };
-    let proxy = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    let proxy = decode_console(&output.stdout).trim().to_string();
     if proxy.is_empty() || proxy == url || proxy.starts_with(url) {
         "DIRECT".to_string()
     } else {
@@ -512,8 +541,8 @@ fn run_hidden(program: &str, args: &[String], cwd: Option<&Path>, envs: &[(Strin
         .map_err(|err| format!("执行 {} 失败：{}", command_label, err))?;
     let text = format!(
         "{}{}",
-        String::from_utf8_lossy(&output.stdout),
-        String::from_utf8_lossy(&output.stderr)
+        decode_console(&output.stdout),
+        decode_console(&output.stderr)
     );
     Ok((output.status.success(), output.status.code().unwrap_or(-1), text))
 }
