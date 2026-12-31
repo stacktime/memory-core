@@ -47,6 +47,8 @@ The launcher/installers target Windows x64, Linux x64, and macOS arm64. Source r
 
 Windows users should download the **v0.4.0 `memory-core-launcher-rust-windows-x64.exe`**, check/download Node inside the launcher, then click “Install / update & start”. The Rust launcher no longer bundles Node/model/dependencies; they are fetched from official sources. The Electron `memory-core-launcher-0.3.22-*.exe/.zip` remains as a fallback. Linux/macOS still use the existing installer.
 
+Code signing requires your own Windows certificate; see [SIGNING.md](SIGNING.md).
+
 For source installs and systemd/launchd/supervisor details, see [INSTALL.md](INSTALL.md). Installer build details are in [packaging/desktop/README.md](packaging/desktop/README.md).
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the current architecture, release evolution, and roadmap.
