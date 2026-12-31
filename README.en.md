@@ -28,7 +28,7 @@ DSH ──plugin──▶ http://127.0.0.1:7801 ──▶ memory-core
 |---|---|
 | `memory-core` service | Local HTTP service on `127.0.0.1:7801`; owns SQLite, vectors, digests, backups |
 | DSH plugin `dsh-memory-core` | Capture, injection, tools, and settings bridge; disabling it does not delete memories |
-| Windows launcher | Portable `.exe`; downloads Node/model/dependencies on demand and manages the service |
+| Windows launcher | Rust/Tauri portable `.exe` (~11MB); downloads Node/model/dependencies on demand and manages the service |
 | Linux/macOS installer | Existing Electron installer; will migrate to the launcher model later |
 
 ### Requirements
@@ -45,7 +45,7 @@ The launcher/installers target Windows x64, Linux x64, and macOS arm64. Source r
 
 ### How to use
 
-Windows users should download the **v0.3.22 `memory-core-launcher-*.exe`**, check/download Node inside the launcher, then click “Install / update & start”. The launcher no longer bundles Node/model/dependencies; they are fetched from official sources. Linux/macOS still use the existing installer.
+Windows users should download the **v0.4.0 `memory-core-launcher-rust-windows-x64.exe`**, check/download Node inside the launcher, then click “Install / update & start”. The Rust launcher no longer bundles Node/model/dependencies; they are fetched from official sources. The Electron `memory-core-launcher-0.3.22-*.exe/.zip` remains as a fallback. Linux/macOS still use the existing installer.
 
 For source installs and systemd/launchd/supervisor details, see [INSTALL.md](INSTALL.md). Installer build details are in [packaging/desktop/README.md](packaging/desktop/README.md).
 
@@ -65,11 +65,11 @@ The Windows launcher detects system Node and can download 24.22.3 (recommended) 
 
 ### 1. Download the launcher/installer
 
-From the [v0.3.22 release](https://github.com/stacktime/memory-core/releases/tag/v0.3.22):
+From the [v0.4.0 release](https://github.com/stacktime/memory-core/releases/tag/v0.4.0):
 
 | OS | File |
 |---|---|
-| Windows x64 | `memory-core-launcher-0.3.22-windows-x64.exe` |
+| Windows x64 | `memory-core-launcher-rust-windows-x64.exe` |
 | Linux x64 | `memory-core-setup-0.3.15-linux-x86_64.AppImage` |
 | macOS arm64 | `memory-core-setup-0.3.15-macos-arm64.zip` (contains `Memory Core.app`) |
 
@@ -114,7 +114,7 @@ Create the same `MEMORY_CORE_TOKEN` in DSH credentials (or export it before laun
 ```sh
 cd adapters/dsh/plugin
 npm pack
-dsh plugin --profile web add ./dsh-memory-core-0.3.22.tgz
+dsh plugin --profile web add ./dsh-memory-core-0.4.0.tgz
 ```
 
 Refresh DSH. For persistent service setup, see [INSTALL.md](INSTALL.md).
@@ -303,12 +303,12 @@ Person hard filters no longer depend only on the `knownPersons` seed list: `cont
 
 ## DSH plugin (install-tested)
 
-The installable Host bundle lives in [adapters/dsh/plugin](adapters/dsh/plugin), current version **0.3.22**:
+The installable Host bundle lives in [adapters/dsh/plugin](adapters/dsh/plugin), current version **0.4.0**:
 
 ```sh
 cd adapters/dsh/plugin
 npm pack
-dsh plugin --profile web add ./dsh-memory-core-0.3.22.tgz
+dsh plugin --profile web add ./dsh-memory-core-0.4.0.tgz
 ```
 
 You can also use **Plugins → Add plugin** with the package directory. After installation:
