@@ -48,6 +48,8 @@ DSH ──插件桥接──▶ http://127.0.0.1:7801 ──▶ memory-core
 
 Windows 新用户使用 **v0.4.0 Release 的 `memory-core-launcher-rust-windows-x64.exe`**：双击启动器，先检查/下载 Node，再点“安装/更新并启动”。Rust 启动器不再内置 Node/模型/依赖，按需从官方源下载；Electron 版 `memory-core-launcher-0.3.22-*.exe/.zip` 保留为回退；Linux/macOS 仍使用现有安装器。
 
+代码签名需要自己的 Windows 证书；CI 配置与申请说明见 [SIGNING.md](SIGNING.md)。
+
 源码使用、常驻服务（systemd / launchd / supervisor）见 [INSTALL.md](INSTALL.md)；安装器构建细节见 [packaging/desktop/README.md](packaging/desktop/README.md)。
 
 当前架构、版本演进和后续路线图见 [ARCHITECTURE.md](ARCHITECTURE.md)。
